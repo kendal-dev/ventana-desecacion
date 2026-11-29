@@ -90,7 +90,8 @@ Un jurado nos sugirió el 29/11 (~11:40) agregar voz con modelos locales. En la 
 «🎙️ Preguntale o dictale (sin internet)»:
 
 - **Entiende:** Whisper «small» (OpenAI, licencia MIT) con faster-whisper (SYSTRAN, MIT), en la CPU de la laptop
-  y sin internet. En esta laptop tarda 1,4 a 2,0 s por frase (`python test_voz.py --humo`, con la red bloqueada).
+  y sin internet. En esta laptop tarda 1,4 a 4,0 s por frase de 2,5 a 4,5 s, según lo ocupada que esté
+  (`python test_voz.py --humo`, con la red bloqueada); el modelo carga en 2-4 s la primera vez que se usa la voz.
 - **Se corrige:** lo que entendió aparece en un campo editable, y también se puede escribir.
 - **No inventa:** `voz.py` interpreta con reglas y expresiones regulares, sin modelo de lenguaje. «¿A qué hora aplico
   mañana?», «¿y pasado mañana?», «¿por qué no puedo?» y «¿cuánto arriesgo?» muestran la misma respuesta que la
