@@ -407,7 +407,8 @@ st.markdown(
     f'<span class="chip off">{t["chip_offline"]}</span></div></div>', unsafe_allow_html=True)
 tab_m, tab_r, tab_e, tab_c, tab_f = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"], t["fuentes"]])
 
-with tab_m:
+def pestana_manana():
+    """Pestaña Mañana. Si el pronóstico no trae mañana, avisa y vuelve: las otras pestañas se siguen dibujando."""
     pron, bajado = leer_pronostico()
     # "Mañana" es la fecha de HOY + 1, no la del archivo guardado (C3).
     hoy = datetime.now().date()
@@ -419,7 +420,7 @@ with tab_m:
         st.warning(t["viejo"].format(dias=(hoy - dia_bajado).days))
     if c.empty:
         st.error(t["sin_horas"])
-        st.stop()
+        return
     prob, info = prob_modelo(pron)
     decision = c["apta"]
     filas = [(t["regla"], color_regla(c["apta"]), c.apply(motivo_txt, axis=1, t=t))]
@@ -508,6 +509,9 @@ with tab_m:
                 cu = cu.replace({"esperar": "wait", "aplico": "spray", "espero": "wait",
                                  "glifosato (desecante de presiembra)": "glyphosate (pre-sowing burndown)"})
             st.dataframe(cu, hide_index=True, width="stretch")
+
+with tab_m:
+    pestana_manana()
 
 with tab_r:
     verdad, vispera = historia()
@@ -608,7 +612,7 @@ with tab_c:
     else:
         texto = cm.read_text(encoding="utf-8")
         meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-        n_mes = (manana.month if "manana" in dir() else datetime.now().month) - 1
+        n_mes = (datetime.now().date() + timedelta(days=1)).month - 1   # el mes de mañana
         mes = meses[n_mes]
         pct = re.search(rf"^\| {mes} \| ([\d,]+) %", texto, re.M)
         fase = {f: re.search(rf"^\| {f} \| [^|]+ \| ([\d,]+) \|", texto, re.M) for f in ("La Niña", re.escape("El Niño + fuerte (ONI ≥ +0,5)"))}
