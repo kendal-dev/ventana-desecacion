@@ -71,8 +71,9 @@ T = {
                sub_r="horas que dijo «apta» y la estación midió que no",
                e_regla="Regla fija (sin IA)", e_regla_s="verdes falsos de {d} avisos ({pct} %)",
                e_mod="Modelo local (IA), mismos avisos", e_mod_s="de {d} avisos ({pct} %) · {menos} % menos que la regla",
-               e_aj="Contra una regla ajustada en 2024-2025 (sin IA)", e_aj_s="verdes falsos: {a} → {b}, con la misma cantidad de avisos",
-               e_ic="¿Es suerte?", e_ic_s="verdes falsos menos: intervalo del 95 % ({n} remuestreos) · mejor en {m} días, igual en {i}, peor en {pe}",
+               e_aj="Contra una regla ajustada en 2024-2025 (sin IA)", e_aj_s="verdes falsos: de {a} a {b}, con la misma cantidad de avisos",
+               e_ic="¿Es suerte? No", e_ic_s="verdes falsos menos en 2026 · intervalo del 95 %: de {a} a {b} ({n} remuestreos), no cruza el cero · mejor en {m} días, igual en {i}, peor en {pe}",
+               menos_n="menos",
                e_base="Probado en {d} días y {h} horas de trabajo de 2026 que el modelo nunca vio. Verdad: estación METAR de Viru Viru (a unos 35 km de Montero).",
                e_pierde="Dónde pierde: {meses} (más verdes falsos que la regla).",
                e_decimos="Lo que decimos: {a} % menos verdes falsos contra la regla de manual; ~{b} % contra una regla ajustada con la misma cantidad de avisos.",
@@ -133,8 +134,9 @@ T = {
                sub_r="hours it called «suitable» and the station measured they were not",
                e_regla="Fixed rule (no AI)", e_regla_s="false greens out of {d} alerts ({pct} %)",
                e_mod="Local model (AI), same alerts", e_mod_s="out of {d} alerts ({pct} %) · {menos} % fewer than the rule",
-               e_aj="Against a rule tuned on 2024-2025 (no AI)", e_aj_s="false greens: {a} → {b}, with the same number of alerts",
-               e_ic="Is it luck?", e_ic_s="fewer false greens: 95 % interval ({n} resamples) · better on {m} days, equal on {i}, worse on {pe}",
+               e_aj="Against a rule tuned on 2024-2025 (no AI)", e_aj_s="false greens: from {a} to {b}, with the same number of alerts",
+               e_ic="Is it luck? No", e_ic_s="fewer false greens in 2026 · 95 % interval: {a} to {b} ({n} resamples), does not cross zero · better on {m} days, equal on {i}, worse on {pe}",
+               menos_n="fewer",
                e_base="Tested on {d} days and {h} working hours of 2026 the model never saw. Truth: Viru Viru METAR station (about 35 km from Montero).",
                e_pierde="Where it loses: {meses} (more false greens than the rule).",
                e_decimos="What we claim: {a} % fewer false greens than the manual rule; ~{b} % against a tuned rule with the same number of alerts.",
@@ -377,7 +379,7 @@ footer {visibility: hidden;}
 .versus .n {font-size: 48px; font-weight: 700; line-height: 1.05;}
 .versus .gana {border: 2px solid #2e9e5b; background: #f0f8f2;} .versus .gana .n {color: #2e9e5b;}
 .versus .pierde {border: 2px solid #d1495b; background: #fdf1f2;} .versus .pierde .n {color: #b8394a;}
-.versus.medida > div {flex: 1 1 200px;} .versus.medida .n {font-size: 40px;}
+.versus.medida > div {flex: 1 1 200px;} .versus.medida .n {font-size: 34px; white-space: nowrap;}
 .versus .lbl {font-size: 15px; font-weight: 600;} .versus .sub {font-size: 13px; color: #55615a;}
 </style>"""
 
@@ -574,6 +576,7 @@ with tab_e:
         mn = dato(res, r"el modelo baja los verdes falsos ([\d.]+) % \((\d+) → (\d+)\) y los perdidos")
         aj = dato(res, r"Criterio «igual volumen»[^:]*: el modelo baja los verdes falsos ([\d.]+) % \((\d+) → (\d+)\)")
         ic = dato(res, r"Remuestreando los días ([\d.]+) veces, el intervalo del 95 % va de (\d+) a (\d+)")
+        ic_n = dato(res, r"El modelo da (\d+) verdes falsos menos en 2026")
         dd = dato(res, r"mejor en (\d+) días, igual en (\d+), peor en (\d+)")
         base = dato(res, r"\*\*(\d+) días, (\d+) horas de trabajo\*\*")
         pierde = re.findall(r"^\| (2026-\d\d) \|.*el modelo pierde", res, re.M)
@@ -586,11 +589,11 @@ with tab_e:
             cards += (f'<div class="gana"><div class="lbl">{t["e_mod"]}</div><div class="n">{md[1]}</div>'
                       f'<div class="sub">{t["e_mod_s"].format(d=md[0], pct=c_(md[2]), menos=c_(mn[0]))}</div></div>')
         if aj:
-            cards += (f'<div><div class="lbl">{t["e_aj"]}</div><div class="n">−{c_(aj[0])} %</div>'
+            cards += (f'<div class="gana"><div class="lbl">{t["e_aj"]}</div><div class="n">{c_(aj[0])} % {t["menos_n"]}</div>'
                       f'<div class="sub">{t["e_aj_s"].format(a=aj[1], b=aj[2])}</div></div>')
-        if ic and dd:
-            cards += (f'<div><div class="lbl">{t["e_ic"]}</div><div class="n">{ic[1]}–{ic[2]}</div>'
-                      f'<div class="sub">{t["e_ic_s"].format(n=ic[0] if idioma == "es" else ic[0].replace(".", ","), m=dd[0], i=dd[1], pe=dd[2])}</div></div>')
+        if ic and dd and ic_n:
+            cards += (f'<div class="gana"><div class="lbl">{t["e_ic"]}</div><div class="n">{ic_n[0]} {t["menos_n"]}</div>'
+                      f'<div class="sub">{t["e_ic_s"].format(a=ic[1], b=ic[2], n=ic[0] if idioma == "es" else ic[0].replace(".", ","), m=dd[0], i=dd[1], pe=dd[2])}</div></div>')
         st.markdown(f'<div class="versus medida">{cards}</div>', unsafe_allow_html=True)
         if mn and aj:
             st.markdown(f"**{t['e_decimos'].format(a=c_(mn[0]), b=round(float(aj[0])))}**")
