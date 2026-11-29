@@ -69,6 +69,14 @@ T = {
                franjas="Franjas 1 y 2: lo que se veía la víspera · franja 3: lo que pasó de verdad en la estación de Viru Viru",
                frase_r="Si hubiera seguido la regla, aplicaba en {r} hora(s) que no servían; con el modelo, en {m}.",
                sub_r="horas que dijo «apta» y la estación midió que no",
+               e_regla="Regla fija (sin IA)", e_regla_s="verdes falsos de {d} avisos ({pct} %)",
+               e_mod="Modelo local (IA), mismos avisos", e_mod_s="de {d} avisos ({pct} %) · {menos} % menos que la regla",
+               e_aj="Contra una regla ajustada en 2024-2025 (sin IA)", e_aj_s="verdes falsos: {a} → {b}, con la misma cantidad de avisos",
+               e_ic="¿Es suerte?", e_ic_s="verdes falsos menos: intervalo del 95 % ({n} remuestreos) · mejor en {m} días, igual en {i}, peor en {pe}",
+               e_base="Probado en {d} días y {h} horas de trabajo de 2026 que el modelo nunca vio. Verdad: estación METAR de Viru Viru (a unos 35 km de Montero).",
+               e_pierde="Dónde pierde: {meses} (más verdes falsos que la regla).",
+               e_decimos="Lo que decimos: {a} % menos verdes falsos contra la regla de manual; ~{b} % contra una regla ajustada con la misma cantidad de avisos.",
+               e_todo="Ver la medición completa (resultados.md)", e_nota="", sin_eval="Todavía no se corrió `evaluar.py`.",
                riesgo_r="Cada una de esas horas arriesga la pasada entera: Bs {total} ({ha} ha × Bs {costo}, supuesto de ejemplo sin fuente pública)."),
     "en": dict(titulo="Burndown spray window", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
                ha="Hectares to spray", costo="⚠ Cost of one pass per hectare (Bs) · assumption, edit it", lote="Field",
@@ -120,6 +128,14 @@ T = {
                franjas="Rows 1 and 2: what the forecast said the day before · row 3: what actually happened at the Viru Viru station",
                frase_r="Following the rule, you would have sprayed in {r} hour(s) that were no good; with the model, in {m}.",
                sub_r="hours it called «suitable» and the station measured they were not",
+               e_regla="Fixed rule (no AI)", e_regla_s="false greens out of {d} alerts ({pct} %)",
+               e_mod="Local model (AI), same alerts", e_mod_s="out of {d} alerts ({pct} %) · {menos} % fewer than the rule",
+               e_aj="Against a rule tuned on 2024-2025 (no AI)", e_aj_s="false greens: {a} → {b}, with the same number of alerts",
+               e_ic="Is it luck?", e_ic_s="fewer false greens: 95 % interval ({n} resamples) · better on {m} days, equal on {i}, worse on {pe}",
+               e_base="Tested on {d} days and {h} working hours of 2026 the model never saw. Truth: Viru Viru METAR station (about 35 km from Montero).",
+               e_pierde="Where it loses: {meses} (more false greens than the rule).",
+               e_decimos="What we claim: {a} % fewer false greens than the manual rule; ~{b} % against a tuned rule with the same number of alerts.",
+               e_todo="See the full evaluation (resultados.md)", e_nota="Full tables in Spanish.", sin_eval="`evaluar.py` has not been run yet.",
                riesgo_r="Each of those hours puts the whole pass at risk: Bs {total} ({ha} ha × Bs {costo}, example assumption with no public source)."),
 }
 
@@ -298,6 +314,7 @@ footer {visibility: hidden;}
 .versus .n {font-size: 48px; font-weight: 700; line-height: 1.05;}
 .versus .gana {border: 2px solid #2e9e5b; background: #f0f8f2;} .versus .gana .n {color: #2e9e5b;}
 .versus .pierde {border: 2px solid #d1495b; background: #fdf1f2;} .versus .pierde .n {color: #b8394a;}
+.versus.medida > div {flex: 1 1 200px;} .versus.medida .n {font-size: 40px;}
 .versus .lbl {font-size: 15px; font-weight: 600;} .versus .sub {font-size: 13px; color: #55615a;}
 </style>"""
 
@@ -475,8 +492,44 @@ with tab_r:
     st.caption(t["riesgo_r"].format(total=f"{ha * costo:,.0f}".replace(",", "."), ha=ha, costo=costo))
 
 with tab_e:
-    r = AQUI / "resultados.md"
-    st.markdown(r.read_text(encoding="utf-8") if r.exists() else "Todavía no se corrió `evaluar.py`.")
+    res = leer_resultados()
+    if not res:
+        st.info(t["sin_eval"])
+    else:
+        # Las cifras se COPIAN de resultados.md (lo escribe evaluar.py). Si una no está, su tarjeta no se muestra.
+        rg = dato(res, r"^\| Regla fija \(sin IA\) \| (\d+) \| (\d+) \| ([\d.]+) %")
+        md = dato(res, r"^\| Modelo, a igual cantidad de avisos que la regla fija \| (\d+) \| (\d+) \| ([\d.]+) %")
+        mn = dato(res, r"el modelo baja los verdes falsos ([\d.]+) % \((\d+) → (\d+)\) y los perdidos")
+        aj = dato(res, r"Criterio «igual volumen»[^:]*: el modelo baja los verdes falsos ([\d.]+) % \((\d+) → (\d+)\)")
+        ic = dato(res, r"Remuestreando los días ([\d.]+) veces, el intervalo del 95 % va de (\d+) a (\d+)")
+        dd = dato(res, r"mejor en (\d+) días, igual en (\d+), peor en (\d+)")
+        base = dato(res, r"\*\*(\d+) días, (\d+) horas de trabajo\*\*")
+        pierde = re.findall(r"^\| (2026-\d\d) \|.*el modelo pierde", res, re.M)
+        c_ = lambda x: coma(x, idioma)
+        cards = ""
+        if rg:
+            cards += (f'<div><div class="lbl">{t["e_regla"]}</div><div class="n">{rg[1]}</div>'
+                      f'<div class="sub">{t["e_regla_s"].format(d=rg[0], pct=c_(rg[2]))}</div></div>')
+        if md and mn:
+            cards += (f'<div class="gana"><div class="lbl">{t["e_mod"]}</div><div class="n">{md[1]}</div>'
+                      f'<div class="sub">{t["e_mod_s"].format(d=md[0], pct=c_(md[2]), menos=c_(mn[0]))}</div></div>')
+        if aj:
+            cards += (f'<div><div class="lbl">{t["e_aj"]}</div><div class="n">−{c_(aj[0])} %</div>'
+                      f'<div class="sub">{t["e_aj_s"].format(a=aj[1], b=aj[2])}</div></div>')
+        if ic and dd:
+            cards += (f'<div><div class="lbl">{t["e_ic"]}</div><div class="n">{ic[1]}–{ic[2]}</div>'
+                      f'<div class="sub">{t["e_ic_s"].format(n=ic[0] if idioma == "es" else ic[0].replace(".", ","), m=dd[0], i=dd[1], pe=dd[2])}</div></div>')
+        st.markdown(f'<div class="versus medida">{cards}</div>', unsafe_allow_html=True)
+        if mn and aj:
+            st.markdown(f"**{t['e_decimos'].format(a=c_(mn[0]), b=round(float(aj[0])))}**")
+        if base:
+            st.caption(t["e_base"].format(d=base[0], h=base[1]))
+        if pierde:
+            st.caption(t["e_pierde"].format(meses=", ".join(pierde)))
+        with st.expander(t["e_todo"]):
+            if t["e_nota"]:
+                st.caption(t["e_nota"])
+            st.markdown(res)
 
 with tab_c:
     # Contexto de 25 años (NASA POWER + ONI de NOAA). Lo escribe clima_nasa.py; acá solo se lee.
