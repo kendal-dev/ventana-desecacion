@@ -81,7 +81,25 @@ python modelo.py           # entrena
 python evaluar.py          # mide
 python clima_nasa.py       # contexto de 25 años (NASA POWER + El Niño)
 streamlit run app.py       # pantalla
+python test_voz.py --humo --app   # voz: 12 frases, prueba sin internet y la pantalla con AppTest
 ```
+
+## Voz, sin internet
+
+Un jurado nos sugirió el 29/11 (~11:40) agregar voz con modelos locales. En la pestaña Mañana,
+«🎙️ Preguntale o dictale (sin internet)»:
+
+- **Entiende:** Whisper «small» (OpenAI, licencia MIT) con faster-whisper (SYSTRAN, MIT), en la CPU de la laptop
+  y sin internet. En esta laptop tarda 1,4 a 2,0 s por frase (`python test_voz.py --humo`, con la red bloqueada).
+- **Se corrige:** lo que entendió aparece en un campo editable, y también se puede escribir.
+- **No inventa:** `voz.py` interpreta con reglas y expresiones regulares, sin modelo de lenguaje. «¿A qué hora aplico
+  mañana?», «¿y pasado mañana?», «¿por qué no puedo?» y «¿cuánto arriesgo?» muestran la misma respuesta que la
+  pantalla. Si no entiende, lo dice.
+- **Cuaderno:** «Apliqué en el lote 3 de 9 a 11, 80 hectáreas» precarga la anotación; se guarda solo al tocar
+  «Confirmar», con la columna `entrada` (voz, voz corregida o texto).
+- **Privacidad:** el audio se procesa en memoria: no se guarda ni sale de la laptop.
+- Los 12 casos se escribieron antes del código (`casos_voz.md`): pasan 12 de 12. Se apaga con `VOZ = False`
+  arriba de `app.py`.
 
 ## Datos e IA responsables
 
