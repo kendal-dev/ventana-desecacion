@@ -20,7 +20,11 @@ VERDE, AMARILLO, ROJO, GRIS = "#2e9e5b", "#e3b23c", "#d1495b", "#9aa0a6"
 T = {
     "es": dict(titulo="Ventana de desecación · Norte Integrado", sub="¿A qué hora de mañana aplico el desecante, o espero?",
                ha="Hectáreas a aplicar", costo="Costo de la pasada por hectárea (Bs)", lote="Lote",
-               manana="Mañana", repetir="Repetir un día real", medicion="Medición",
+               manana="Mañana", repetir="Repetir un día real", medicion="Medición", contexto="Contexto de 25 años (NASA POWER)",
+               mes_aptas="Horas aptas típicas en {mes} (2001-2025)", mes_txt="del día (06-18), con la misma regla",
+               nino="Años de El Niño, nov-dic", nina="Años de La Niña, nov-dic", horas_dia="horas aptas por día",
+               limite="Indicio, no prueba: 25 años, pocos por fase. POWER es reanálisis (celda de ~55 × 65 km), no el lote: sirve para comparar años y meses, no para decidir la hora.",
+               sin_nasa="Todavía no se corrió `clima_nasa.py`.",
                apta="Apta", noapta="No apta", duda="Dudosa", regla="Regla fija (sin IA)", modelo="Modelo local (IA)",
                paso="Lo que midió la estación", mejor="Mejor ventana", sin_ventana="Mañana no hay ninguna ventana apta: conviene esperar.",
                riesgo="Si aplica en una hora roja arriesga", anotar="Anotar en el cuaderno de campo",
@@ -34,7 +38,11 @@ T = {
                sin_dato="sin dato de la estación", n_sin_dato="{n} hora(s) sin dato de la estación (en gris): no cuentan como falsos."),
     "en": dict(titulo="Burndown spray window · Norte Integrado", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
                ha="Hectares to spray", costo="Cost of one pass per hectare (Bs)", lote="Field",
-               manana="Tomorrow", repetir="Replay a real day", medicion="Evaluation",
+               manana="Tomorrow", repetir="Replay a real day", medicion="Evaluation", contexto="25-year context (NASA POWER)",
+               mes_aptas="Typical suitable hours in {mes} (2001-2025)", mes_txt="of the day (06-18), same rule",
+               nino="El Niño years, Nov-Dec", nina="La Niña years, Nov-Dec", horas_dia="suitable hours per day",
+               limite="A hint, not proof: 25 years, few per phase. POWER is a reanalysis (~55 × 65 km cell), not the field: good to compare years and months, not to pick the hour.",
+               sin_nasa="`clima_nasa.py` has not been run yet.",
                apta="Suitable", noapta="Not suitable", duda="Uncertain", regla="Fixed rule (no AI)", modelo="Local model (AI)",
                paso="What the station measured", mejor="Best window", sin_ventana="No suitable window tomorrow: better to wait.",
                riesgo="Spraying in a red hour puts at risk", anotar="Save to field notebook",
@@ -145,7 +153,7 @@ costo = st.sidebar.number_input(t["costo"], 0, 5000, 150, help="Lo escribe el us
 lote = st.sidebar.text_input(t["lote"], "Lote 1")
 st.title(t["titulo"])
 st.caption(t["sub"])
-tab_m, tab_r, tab_e = st.tabs([t["manana"], t["repetir"], t["medicion"]])
+tab_m, tab_r, tab_e, tab_c = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"]])
 
 with tab_m:
     if st.button(t["actualizar"]):
@@ -235,3 +243,30 @@ with tab_r:
 with tab_e:
     r = AQUI / "resultados.md"
     st.markdown(r.read_text(encoding="utf-8") if r.exists() else "Todavía no se corrió `evaluar.py`.")
+
+with tab_c:
+    # Contexto de 25 años (NASA POWER + ONI de NOAA). Lo escribe clima_nasa.py; acá solo se lee.
+    import re
+    cm = AQUI / "clima_nasa.md"
+    if not cm.exists():
+        st.info(t["sin_nasa"])
+    else:
+        texto = cm.read_text(encoding="utf-8")
+        meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+        mes = meses[(manana.month if "manana" in dir() else datetime.now().month) - 1]
+        pct = re.search(rf"^\| {mes} \| ([\d,]+) %", texto, re.M)
+        fase = {f: re.search(rf"^\| {f} \| [^|]+ \| ([\d,]+) \|", texto, re.M) for f in ("La Niña", re.escape("El Niño + fuerte (ONI ≥ +0,5)"))}
+        oni = re.search(r"ASO 2026: ([+\-][\d,]+)", texto)
+        a, b, c = st.columns(3)
+        if pct:
+            a.metric(t["mes_aptas"].format(mes=mes), f"{pct.group(1)} %", t["mes_txt"], delta_color="off")
+        vals = list(fase.values())
+        if vals[0]:
+            b.metric(t["nina"], vals[0].group(1), t["horas_dia"], delta_color="off")
+        if vals[1]:
+            c.metric(t["nino"], vals[1].group(1), t["horas_dia"], delta_color="off")
+        if oni:
+            st.warning(f"ONI ASO 2026 = {oni.group(1)} (NOAA CPC) · El Niño Advisory, 12/11/2026")
+        st.caption(t["limite"])
+        with st.expander("clima_nasa.md"):
+            st.markdown(texto)
