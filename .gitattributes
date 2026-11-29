@@ -1,0 +1,5 @@
+# LightGBM guarda en cada modelo el tamaño en bytes de cada árbol (tree_sizes).
+# Si Git cambia los saltos de línea a CRLF al hacer checkout en Windows (core.autocrlf=true),
+# los tamaños dejan de coincidir y el modelo no carga («Model format error, expect a tree here»).
+# Estos archivos se guardan y se bajan tal cual, con LF.
+datos/modelo_*.txt -text
