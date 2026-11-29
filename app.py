@@ -577,13 +577,20 @@ if st.sidebar.button(t["actualizar"]):
         bajar_pronostico()
     except Exception:
         st.sidebar.warning(t["sin_red"])
+# Modo productor (por defecto): una sola pantalla con la respuesta, para el que aplica. Cómo se midió (repetir un
+# día, medición, contexto de 25 años, fuentes) queda en las diapositivas y en el repo; acá, solo tras este interruptor.
+jurado = st.sidebar.toggle({"es": "Ver cómo lo medimos (jurado)", "en": "See how we measured it (jury)"}[idioma],
+                           key="jurado")
 _, bajado_cab = leer_pronostico()
 st.markdown(
     f'<div class="cab"><div><h1>{t["titulo"]}</h1><div class="pre">{t["sub"]}</div></div>'
     f'<div class="chips"><span class="chip">{t["chip_zona"]}</span>'
     f'<span class="chip">{t["bajado"]}: {bajado_cab}</span>'
     f'<span class="chip off">{t["chip_offline"]}</span></div></div>', unsafe_allow_html=True)
-tab_m, tab_r, tab_e, tab_c, tab_f = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"], t["fuentes"]])
+if jurado:
+    tab_m, tab_r, tab_e, tab_c, tab_f = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"], t["fuentes"]])
+else:
+    tab_m = st.container()
 
 def pestana_manana():
     """Pestaña Mañana. Si el pronóstico no trae mañana, avisa y vuelve: las otras pestañas se siguen dibujando."""
@@ -608,6 +615,8 @@ def pestana_manana():
         filas.append((t["modelo"], color_modelo(p, info), texto_modelo(p, t)))
         decision = p["p_apta"] >= info["umbral"]
     v = mejor_ventana(decision)
+    if not jurado and len(filas) > 1:
+        filas = filas[1:]   # una sola franja: la respuesta. La regla fija al lado es para el jurado
 
     # 1. La respuesta, arriba y grande.
     dia_txt = f"{t['manana']} · {t['w_dias'][manana.weekday()]} {manana.strftime('%d/%m')}"
@@ -617,21 +626,22 @@ def pestana_manana():
         det = t["n_horas"].format(n=cuantas(v[1], "has", t))
     else:
         que, clase, det = t["espera"], "t-no", t["en_pron"].format(lista=lo_que_falla(c, t))
+    quien_html = f'<div class="det" style="opacity:.8;font-size:14px;margin-top:6px">{quien}</div>' if jurado else ""
     tarjeta = (f'<div class="tarjeta {clase}"><div class="dia">{dia_txt}</div><div class="que">{que}</div>'
-               f'<div class="det">{det}</div><div class="det" style="opacity:.8;font-size:14px;margin-top:6px">{quien}</div></div>')
+               f'<div class="det">{det}</div>{quien_html}</div>')
     st.markdown(tarjeta, unsafe_allow_html=True)
 
     # 2. Cuando la regla y el modelo no coinciden, se explica con el número.
     res = leer_resultados()
     menos = dato(res, r"el modelo baja los verdes falsos ([\d.]+) % \(485")
     choque = None
-    if p is not None and decision.sum() == 0 and c["apta"].sum() > 0:
+    if jurado and p is not None and decision.sum() == 0 and c["apta"].sum() > 0:
         n_r = int(c["apta"].sum())
         choque = t["choque"].format(n=cuantas(n_r, "ha", t), las=t["pl"]["las"][n_r != 1], lista=horas_txt(c["apta"]),
                                     pmax=round(100 * p["p_apta"].max()), umbral=coma(round(100 * info["umbral"], 1), idioma),
                                     menos=coma(menos[0], idioma) if menos else "?")
         st.warning(choque)
-    elif p is not None and c["apta"].sum() == 0 and decision.sum() > 0:
+    elif jurado and p is not None and c["apta"].sum() == 0 and decision.sum() > 0:
         choque = t["choque_inv"].format(n=cuantas(int(decision.sum()), "ha", t), lista=horas_txt(decision))
         st.info(choque)
 
@@ -668,13 +678,13 @@ def pestana_manana():
         st.markdown(f'<div class="chica"><b>{titulo2}</b>'
                     f' · {txt2}</div>', unsafe_allow_html=True)
         quien2 = t["decide_modelo"].format(n=cuantas(int(c2["apta"].sum()), "ha", t)) if prob is not None else t["decide_regla"]
-        pasado = (titulo2, v2, c2, quien2)
+        pasado = (titulo2, v2, c2, quien2 if jurado else "")
 
     # 5. Cuánto confiar y cuánto está en juego (con el supuesto a la vista).
     r_pct = dato(res, r"^\| Regla fija \(sin IA\) \| \d+ \| \d+ \| ([\d.]+) %")
     m_pct = dato(res, r"^\| Modelo, umbral (0\.375)[^|]*\| \d+ \| \d+ \| ([\d.]+) %")
     confianza = None
-    if r_pct and m_pct:
+    if jurado and r_pct and m_pct:
         # 46 = el modelo con su umbral fijo (el de la operación real). En Medición, 45,5 % es a igual cantidad de avisos.
         confianza = f'<div class="chica">{t["confianza"].format(r=round(float(r_pct[0])), m=round(float(m_pct[1])), u=coma(m_pct[0], idioma))}</div>'
         st.markdown(confianza, unsafe_allow_html=True)
@@ -688,7 +698,7 @@ def pestana_manana():
     if VOZ:
         try:
             with st.container(border=True):
-                seccion_voz(dict(tarjeta=tarjeta, clase=clase, dia_txt=dia_txt, que=que, quien=quien,
+                seccion_voz(dict(tarjeta=tarjeta, clase=clase, dia_txt=dia_txt, que=que, quien=quien if jurado else "",
                                  falla=lo_que_falla(c, t), choque=choque, pasado=pasado, total=total,
                                  riesgo_txt=riesgo_txt, confianza=confianza, manana=manana, bajado=bajado,
                                  horas_aptas=int(decision.sum())))
@@ -736,139 +746,141 @@ def pestana_manana():
 with tab_m:
     pestana_manana()
 
-with tab_r:
-    verdad, vispera = historia()
-    demo = json.loads((DATOS / "demo.json").read_text()) if (DATOS / "demo.json").exists() else {"gana": ["2026-06-01"], "pierde": []}
-    # Un toque para el día donde gana y para el día donde pierde: en el escenario no se tipean fechas.
-    opciones = [("gana", x) for x in demo["gana"]] + [("pierde", x) for x in demo["pierde"]] + [("otro", None)]
-    elegido = st.radio(t["elegir"], opciones, horizontal=True, key="dia_demo",
-                       format_func=lambda o: t["otro"] if o[0] == "otro" else f"{pd.Timestamp(o[1]).strftime('%d/%m')} · {t[o[0]]}")
-    if elegido[0] == "otro":
-        dia = st.date_input(t["fecha"], value=pd.Timestamp(demo["gana"][0]), min_value=pd.Timestamp("2026-01-01"),
-                            max_value=verdad.index.max().normalize() - pd.Timedelta(days=1), format="DD/MM/YYYY",
-                            key="dia_otro")
-    else:
-        dia = pd.Timestamp(elegido[1]).date()
-    cf, cvd = del_dia(condiciones(vispera), dia), del_dia(condiciones(verdad), dia)
-    filas = [(t["regla"], color_regla(cf["apta"]), cf.apply(motivo_txt, axis=1, t=t))]
-    prob, info = prob_modelo(vispera)
-    decision = None
-    if prob is not None:
-        p = del_dia(prob, dia)
-        col = color_modelo(p, info)
-        filas.append((t["modelo"], col, texto_modelo(p, t)))
-        decision = p["p_apta"] >= info["umbral"]
-    # I6: una hora sin dato de la estación NO es "lluvia": va en gris y no cuenta como falso.
-    cvd = cvd.reindex(cf.index)
-    sin_dato = cvd[["lluvia_6h", "viento_2m", "delta_t"]].isna().any(axis=1)
-    col_paso = color_regla(cvd["apta"].fillna(False).astype(bool))
-    col_paso[sin_dato] = GRIS
-    txt_paso = cvd.apply(lambda f: t["sin_dato"] if f[["lluvia_6h", "viento_2m", "delta_t"]].isna().any() else motivo_txt(f, t), axis=1)
-    filas.append((t["paso"], col_paso, txt_paso))
-    real_no_apta = ~cvd["apta"].fillna(False).astype(bool) & ~sin_dato
-    falsos_regla = int((cf["apta"] & real_no_apta).sum())
-    falsos_modelo = int((decision & real_no_apta).sum()) if decision is not None else None
+# Cómo lo medimos: solo con el interruptor del jurado (el productor no lo ve).
+if jurado:
+    with tab_r:
+        verdad, vispera = historia()
+        demo = json.loads((DATOS / "demo.json").read_text()) if (DATOS / "demo.json").exists() else {"gana": ["2026-06-01"], "pierde": []}
+        # Un toque para el día donde gana y para el día donde pierde: en el escenario no se tipean fechas.
+        opciones = [("gana", x) for x in demo["gana"]] + [("pierde", x) for x in demo["pierde"]] + [("otro", None)]
+        elegido = st.radio(t["elegir"], opciones, horizontal=True, key="dia_demo",
+                           format_func=lambda o: t["otro"] if o[0] == "otro" else f"{pd.Timestamp(o[1]).strftime('%d/%m')} · {t[o[0]]}")
+        if elegido[0] == "otro":
+            dia = st.date_input(t["fecha"], value=pd.Timestamp(demo["gana"][0]), min_value=pd.Timestamp("2026-01-01"),
+                                max_value=verdad.index.max().normalize() - pd.Timedelta(days=1), format="DD/MM/YYYY",
+                                key="dia_otro")
+        else:
+            dia = pd.Timestamp(elegido[1]).date()
+        cf, cvd = del_dia(condiciones(vispera), dia), del_dia(condiciones(verdad), dia)
+        filas = [(t["regla"], color_regla(cf["apta"]), cf.apply(motivo_txt, axis=1, t=t))]
+        prob, info = prob_modelo(vispera)
+        decision = None
+        if prob is not None:
+            p = del_dia(prob, dia)
+            col = color_modelo(p, info)
+            filas.append((t["modelo"], col, texto_modelo(p, t)))
+            decision = p["p_apta"] >= info["umbral"]
+        # I6: una hora sin dato de la estación NO es "lluvia": va en gris y no cuenta como falso.
+        cvd = cvd.reindex(cf.index)
+        sin_dato = cvd[["lluvia_6h", "viento_2m", "delta_t"]].isna().any(axis=1)
+        col_paso = color_regla(cvd["apta"].fillna(False).astype(bool))
+        col_paso[sin_dato] = GRIS
+        txt_paso = cvd.apply(lambda f: t["sin_dato"] if f[["lluvia_6h", "viento_2m", "delta_t"]].isna().any() else motivo_txt(f, t), axis=1)
+        filas.append((t["paso"], col_paso, txt_paso))
+        real_no_apta = ~cvd["apta"].fillna(False).astype(bool) & ~sin_dato
+        falsos_regla = int((cf["apta"] & real_no_apta).sum())
+        falsos_modelo = int((decision & real_no_apta).sum()) if decision is not None else None
 
-    # La comparación con / sin IA, como contraste: dos tarjetas del mismo tamaño.
-    tarjetas = (f'<div><div class="lbl">{t["regla"]}</div><div class="n" data-falsos="regla">{falsos_regla}</div>'
-                f'<div class="sub">{t["sub_r"]}</div></div>')
-    if falsos_modelo is not None:
-        clase = "gana" if falsos_modelo < falsos_regla else ("pierde" if falsos_modelo > falsos_regla else "")
-        tarjetas += (f'<div class="{clase}"><div class="lbl">{t["modelo"]}</div><div class="n" data-falsos="modelo">{falsos_modelo}</div>'
-                     f'<div class="sub">{t["sub_r"]}</div></div>')
-    st.markdown(f'<div class="versus">{tarjetas}</div>', unsafe_allow_html=True)
-    if falsos_modelo is not None:
-        st.markdown(f"**{t['frase_r'].format(r=cuantas(falsos_regla, 'hm', t), m=falsos_modelo)}**")
-        # Las horas con nombre: las del modelo suelen ser las amarillas («apta justa»), que también cuentan.
-        st.markdown(t["donde_r"].format(r=horas_txt(cf["apta"] & real_no_apta) or t["ninguna"],
-                                        m=horas_txt(decision & real_no_apta) or t["ninguna"]))
-    st.caption(t["franjas"])
-    st.altair_chart(franja(filas, t), width="stretch")
-    leyenda(t, gris=True)
-    if sin_dato.any():
-        st.caption(t["n_sin_dato"].format(n=cuantas(int(sin_dato.sum()), "h", t)))
-    st.caption(t["riesgo_r"].format(total=f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ","), ha=ha, costo=costo))
+        # La comparación con / sin IA, como contraste: dos tarjetas del mismo tamaño.
+        tarjetas = (f'<div><div class="lbl">{t["regla"]}</div><div class="n" data-falsos="regla">{falsos_regla}</div>'
+                    f'<div class="sub">{t["sub_r"]}</div></div>')
+        if falsos_modelo is not None:
+            clase = "gana" if falsos_modelo < falsos_regla else ("pierde" if falsos_modelo > falsos_regla else "")
+            tarjetas += (f'<div class="{clase}"><div class="lbl">{t["modelo"]}</div><div class="n" data-falsos="modelo">{falsos_modelo}</div>'
+                         f'<div class="sub">{t["sub_r"]}</div></div>')
+        st.markdown(f'<div class="versus">{tarjetas}</div>', unsafe_allow_html=True)
+        if falsos_modelo is not None:
+            st.markdown(f"**{t['frase_r'].format(r=cuantas(falsos_regla, 'hm', t), m=falsos_modelo)}**")
+            # Las horas con nombre: las del modelo suelen ser las amarillas («apta justa»), que también cuentan.
+            st.markdown(t["donde_r"].format(r=horas_txt(cf["apta"] & real_no_apta) or t["ninguna"],
+                                            m=horas_txt(decision & real_no_apta) or t["ninguna"]))
+        st.caption(t["franjas"])
+        st.altair_chart(franja(filas, t), width="stretch")
+        leyenda(t, gris=True)
+        if sin_dato.any():
+            st.caption(t["n_sin_dato"].format(n=cuantas(int(sin_dato.sum()), "h", t)))
+        st.caption(t["riesgo_r"].format(total=f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ","), ha=ha, costo=costo))
 
-with tab_e:
-    res = leer_resultados()
-    if not res:
-        st.info(t["sin_eval"])
-    else:
-        # Las cifras se COPIAN de resultados.md (lo escribe evaluar.py). Si una no está, su tarjeta no se muestra.
-        rg = dato(res, r"^\| Regla fija \(sin IA\) \| (\d+) \| (\d+) \| ([\d.]+) %")
-        md = dato(res, r"^\| Modelo, a igual cantidad de avisos que la regla fija \| (\d+) \| (\d+) \| ([\d.]+) %")
-        mn = dato(res, r"el modelo baja los verdes falsos ([\d.]+) % \((\d+) → (\d+)\) y los perdidos")
-        aj = dato(res, r"Criterio «igual volumen»[^:]*: el modelo baja los verdes falsos ([\d.]+) % \((\d+) → (\d+)\)")
-        ic = dato(res, r"Remuestreando los días ([\d.]+) veces, el intervalo del 95 % va de (\d+) a (\d+)")
-        ic_n = dato(res, r"El modelo da (\d+) verdes falsos menos en 2026")
-        dd = dato(res, r"mejor en (\d+) días, igual en (\d+), peor en (\d+)")
-        base = dato(res, r"\*\*(\d+) días, (\d+) horas de trabajo\*\*")
-        pierde = re.findall(r"^\| (2026-\d\d) \|.*el modelo pierde", res, re.M)
-        c_ = lambda x: coma(x, idioma)
-        cards = ""
-        if rg:
-            cards += (f'<div><div class="lbl">{t["e_regla"]}</div><div class="n">{rg[1]}</div>'
-                      f'<div class="sub">{t["e_regla_s"].format(d=rg[0], pct=c_(rg[2]))}</div></div>')
-        if md and mn:
-            cards += (f'<div class="gana"><div class="lbl">{t["e_mod"]}</div><div class="n">{md[1]}</div>'
-                      f'<div class="sub">{t["e_mod_s"].format(d=md[0], pct=c_(md[2]), menos=c_(mn[0]))}</div></div>')
-        if aj:
-            cards += (f'<div class="gana"><div class="lbl">{t["e_aj"]}</div><div class="n">{c_(aj[0])} % {t["menos_n"]}</div>'
-                      f'<div class="sub">{t["e_aj_s"].format(a=aj[1], b=aj[2])}</div></div>')
-        if ic and dd and ic_n:
-            cards += (f'<div class="gana"><div class="lbl">{t["e_ic"]}</div><div class="n">{ic_n[0]} {t["menos_n"]}</div>'
-                      f'<div class="sub">{t["e_ic_s"].format(a=ic[1], b=ic[2], n=ic[0] if idioma == "es" else ic[0].replace(".", ","), m=dd[0], i=dd[1], pe=dd[2])}</div></div>')
-        st.markdown(f'<div class="versus medida">{cards}</div>', unsafe_allow_html=True)
-        if mn and aj:
-            st.markdown(f"**{t['e_decimos'].format(a=c_(mn[0]), b=round(float(aj[0])))}**")
-        if base:
-            st.caption(t["e_base"].format(d=base[0], h=base[1]))
-        if pierde:
-            st.caption(t["e_pierde"].format(meses=", ".join(pierde)))
-        with st.expander(t["e_todo"]):
-            if t["e_nota"]:
-                st.caption(t["e_nota"])
-            st.markdown(res)
+    with tab_e:
+        res = leer_resultados()
+        if not res:
+            st.info(t["sin_eval"])
+        else:
+            # Las cifras se COPIAN de resultados.md (lo escribe evaluar.py). Si una no está, su tarjeta no se muestra.
+            rg = dato(res, r"^\| Regla fija \(sin IA\) \| (\d+) \| (\d+) \| ([\d.]+) %")
+            md = dato(res, r"^\| Modelo, a igual cantidad de avisos que la regla fija \| (\d+) \| (\d+) \| ([\d.]+) %")
+            mn = dato(res, r"el modelo baja los verdes falsos ([\d.]+) % \((\d+) → (\d+)\) y los perdidos")
+            aj = dato(res, r"Criterio «igual volumen»[^:]*: el modelo baja los verdes falsos ([\d.]+) % \((\d+) → (\d+)\)")
+            ic = dato(res, r"Remuestreando los días ([\d.]+) veces, el intervalo del 95 % va de (\d+) a (\d+)")
+            ic_n = dato(res, r"El modelo da (\d+) verdes falsos menos en 2026")
+            dd = dato(res, r"mejor en (\d+) días, igual en (\d+), peor en (\d+)")
+            base = dato(res, r"\*\*(\d+) días, (\d+) horas de trabajo\*\*")
+            pierde = re.findall(r"^\| (2026-\d\d) \|.*el modelo pierde", res, re.M)
+            c_ = lambda x: coma(x, idioma)
+            cards = ""
+            if rg:
+                cards += (f'<div><div class="lbl">{t["e_regla"]}</div><div class="n">{rg[1]}</div>'
+                          f'<div class="sub">{t["e_regla_s"].format(d=rg[0], pct=c_(rg[2]))}</div></div>')
+            if md and mn:
+                cards += (f'<div class="gana"><div class="lbl">{t["e_mod"]}</div><div class="n">{md[1]}</div>'
+                          f'<div class="sub">{t["e_mod_s"].format(d=md[0], pct=c_(md[2]), menos=c_(mn[0]))}</div></div>')
+            if aj:
+                cards += (f'<div class="gana"><div class="lbl">{t["e_aj"]}</div><div class="n">{c_(aj[0])} % {t["menos_n"]}</div>'
+                          f'<div class="sub">{t["e_aj_s"].format(a=aj[1], b=aj[2])}</div></div>')
+            if ic and dd and ic_n:
+                cards += (f'<div class="gana"><div class="lbl">{t["e_ic"]}</div><div class="n">{ic_n[0]} {t["menos_n"]}</div>'
+                          f'<div class="sub">{t["e_ic_s"].format(a=ic[1], b=ic[2], n=ic[0] if idioma == "es" else ic[0].replace(".", ","), m=dd[0], i=dd[1], pe=dd[2])}</div></div>')
+            st.markdown(f'<div class="versus medida">{cards}</div>', unsafe_allow_html=True)
+            if mn and aj:
+                st.markdown(f"**{t['e_decimos'].format(a=c_(mn[0]), b=round(float(aj[0])))}**")
+            if base:
+                st.caption(t["e_base"].format(d=base[0], h=base[1]))
+            if pierde:
+                st.caption(t["e_pierde"].format(meses=", ".join(pierde)))
+            with st.expander(t["e_todo"]):
+                if t["e_nota"]:
+                    st.caption(t["e_nota"])
+                st.markdown(res)
 
-with tab_c:
-    # Contexto de 25 años (NASA POWER + ONI de NOAA). Lo escribe clima_nasa.py; acá solo se lee.
-    import re
-    cm = AQUI / "clima_nasa.md"
-    if not cm.exists():
-        st.info(t["sin_nasa"])
-    else:
-        texto = cm.read_text(encoding="utf-8")
-        meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-        n_mes = (datetime.now().date() + timedelta(days=1)).month - 1   # el mes de mañana
-        mes = meses[n_mes]
-        pct = re.search(rf"^\| {mes} \| ([\d,]+) %", texto, re.M)
-        fase = {f: re.search(rf"^\| {f} \| [^|]+ \| ([\d,]+) \|", texto, re.M) for f in ("La Niña", re.escape("El Niño + fuerte (ONI ≥ +0,5)"))}
-        oni = re.search(r"ASO 2026: ([+\-][\d,]+)", texto)
-        pv = re.search(r"Mann-Whitney p = ([\d,]+)", texto)
-        n_ = lambda m: coma(m.group(1).replace(",", "."), idioma)   # "2,8" en el archivo → 2,8 / 2.8
-        vals = list(fase.values())
-        # Las mismas tarjetas que Medición (st.metric ponía una flecha ↑ que parecía decir «subió»).
-        cards = ""
-        if pct:
-            cards += (f'<div><div class="lbl">{t["mes_aptas"].format(mes=t["meses"][n_mes])}</div>'
-                      f'<div class="n">{n_(pct)} %</div><div class="sub">{t["mes_txt"]}</div></div>')
-        if vals[0]:
-            cards += (f'<div class="gana"><div class="lbl">{t["nina"]}</div><div class="n">{n_(vals[0])}</div>'
-                      f'<div class="sub">{t["horas_dia"]}</div></div>')
-        if vals[1]:
-            cards += (f'<div class="pierde"><div class="lbl">{t["nino"]}</div><div class="n">{n_(vals[1])}</div>'
-                      f'<div class="sub">{t["horas_dia"]}</div></div>')
-        st.markdown(f'<div class="versus medida">{cards}</div>', unsafe_allow_html=True)
-        if oni and all(vals) and pv:
-            st.markdown(f"**{t['c_concl'].format(oni=n_(oni), nino=n_(vals[1]), nina=n_(vals[0]), p=n_(pv))}**")
-        st.caption(t["limite"])
-        with st.expander(t["c_detalle"]):
-            if t["c_nota"]:
-                st.caption(t["c_nota"])
-            st.markdown(texto)
+    with tab_c:
+        # Contexto de 25 años (NASA POWER + ONI de NOAA). Lo escribe clima_nasa.py; acá solo se lee.
+        import re
+        cm = AQUI / "clima_nasa.md"
+        if not cm.exists():
+            st.info(t["sin_nasa"])
+        else:
+            texto = cm.read_text(encoding="utf-8")
+            meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+            n_mes = (datetime.now().date() + timedelta(days=1)).month - 1   # el mes de mañana
+            mes = meses[n_mes]
+            pct = re.search(rf"^\| {mes} \| ([\d,]+) %", texto, re.M)
+            fase = {f: re.search(rf"^\| {f} \| [^|]+ \| ([\d,]+) \|", texto, re.M) for f in ("La Niña", re.escape("El Niño + fuerte (ONI ≥ +0,5)"))}
+            oni = re.search(r"ASO 2026: ([+\-][\d,]+)", texto)
+            pv = re.search(r"Mann-Whitney p = ([\d,]+)", texto)
+            n_ = lambda m: coma(m.group(1).replace(",", "."), idioma)   # "2,8" en el archivo → 2,8 / 2.8
+            vals = list(fase.values())
+            # Las mismas tarjetas que Medición (st.metric ponía una flecha ↑ que parecía decir «subió»).
+            cards = ""
+            if pct:
+                cards += (f'<div><div class="lbl">{t["mes_aptas"].format(mes=t["meses"][n_mes])}</div>'
+                          f'<div class="n">{n_(pct)} %</div><div class="sub">{t["mes_txt"]}</div></div>')
+            if vals[0]:
+                cards += (f'<div class="gana"><div class="lbl">{t["nina"]}</div><div class="n">{n_(vals[0])}</div>'
+                          f'<div class="sub">{t["horas_dia"]}</div></div>')
+            if vals[1]:
+                cards += (f'<div class="pierde"><div class="lbl">{t["nino"]}</div><div class="n">{n_(vals[1])}</div>'
+                          f'<div class="sub">{t["horas_dia"]}</div></div>')
+            st.markdown(f'<div class="versus medida">{cards}</div>', unsafe_allow_html=True)
+            if oni and all(vals) and pv:
+                st.markdown(f"**{t['c_concl'].format(oni=n_(oni), nino=n_(vals[1]), nina=n_(vals[0]), p=n_(pv))}**")
+            st.caption(t["limite"])
+            with st.expander(t["c_detalle"]):
+                if t["c_nota"]:
+                    st.caption(t["c_nota"])
+                st.markdown(texto)
 
-with tab_f:
-    st.subheader(t["f_t"])
-    st.markdown(FUENTES[idioma])
-    st.subheader(t["f_r"])
-    st.markdown(RESPONSABLE[idioma])
+    with tab_f:
+        st.subheader(t["f_t"])
+        st.markdown(FUENTES[idioma])
+        st.subheader(t["f_r"])
+        st.markdown(RESPONSABLE[idioma])
