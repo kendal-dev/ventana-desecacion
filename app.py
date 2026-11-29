@@ -64,7 +64,12 @@ T = {
                c_p="Modelo: probabilidad de apta (%)",
                tu_decision="Tu decisión (la IA sugiere, vos decidís)", aplico="Aplico", espero="Espero",
                responsable="Quién decide (responsable)", ultimas="Últimas anotaciones del cuaderno",
-               w_dias=["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]),
+               w_dias=["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
+               elegir="Elegí un día real de 2026", gana="gana el modelo", pierde="pierde el modelo", otro="Otro día",
+               franjas="Franjas 1 y 2: lo que se veía la víspera · franja 3: lo que pasó de verdad en la estación de Viru Viru",
+               frase_r="Si hubiera seguido la regla, aplicaba en {r} hora(s) que no servían; con el modelo, en {m}.",
+               sub_r="horas que dijo «apta» y la estación midió que no",
+               riesgo_r="Cada una de esas horas arriesga la pasada entera: Bs {total} ({ha} ha × Bs {costo}, supuesto de ejemplo sin fuente pública)."),
     "en": dict(titulo="Burndown spray window", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
                ha="Hectares to spray", costo="⚠ Cost of one pass per hectare (Bs) · assumption, edit it", lote="Field",
                manana="Tomorrow", repetir="Replay a real day", medicion="Evaluation", contexto="25-year context (NASA POWER)",
@@ -110,7 +115,12 @@ T = {
                c_p="Model: probability of suitable (%)",
                tu_decision="Your decision (the AI suggests, you decide)", aplico="I spray", espero="I wait",
                responsable="Who decides (responsible)", ultimas="Latest field notebook entries",
-               w_dias=["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]),
+               w_dias=["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+               elegir="Pick a real day of 2026", gana="model wins", pierde="model loses", otro="Other day",
+               franjas="Rows 1 and 2: what the forecast said the day before · row 3: what actually happened at the Viru Viru station",
+               frase_r="Following the rule, you would have sprayed in {r} hour(s) that were no good; with the model, in {m}.",
+               sub_r="hours it called «suitable» and the station measured they were not",
+               riesgo_r="Each of those hours puts the whole pass at risk: Bs {total} ({ha} ha × Bs {costo}, example assumption with no public source)."),
 }
 
 
@@ -418,12 +428,17 @@ with tab_m:
 with tab_r:
     verdad, vispera = historia()
     demo = json.loads((DATOS / "demo.json").read_text()) if (DATOS / "demo.json").exists() else {"gana": ["2026-06-01"], "pierde": []}
-    st.caption("Donde más gana el modelo: " + ", ".join(pd.Timestamp(x).strftime("%d/%m") for x in demo["gana"])
-               + " · donde más pierde: " + ", ".join(pd.Timestamp(x).strftime("%d/%m") for x in demo["pierde"]))
-    dia = st.date_input(t["fecha"], value=pd.Timestamp(demo["gana"][0]), min_value=pd.Timestamp("2026-01-01"),
-                        max_value=verdad.index.max().normalize() - pd.Timedelta(days=1), format="DD/MM/YYYY")
+    # Un toque para el día donde gana y para el día donde pierde: en el escenario no se tipean fechas.
+    opciones = [("gana", x) for x in demo["gana"]] + [("pierde", x) for x in demo["pierde"]] + [("otro", None)]
+    elegido = st.radio(t["elegir"], opciones, horizontal=True,
+                       format_func=lambda o: t["otro"] if o[0] == "otro" else f"{pd.Timestamp(o[1]).strftime('%d/%m')} · {t[o[0]]}")
+    if elegido[0] == "otro":
+        dia = st.date_input(t["fecha"], value=pd.Timestamp(demo["gana"][0]), min_value=pd.Timestamp("2026-01-01"),
+                            max_value=verdad.index.max().normalize() - pd.Timedelta(days=1), format="DD/MM/YYYY")
+    else:
+        dia = pd.Timestamp(elegido[1]).date()
     cf, cvd = del_dia(condiciones(vispera), dia), del_dia(condiciones(verdad), dia)
-    filas = [(t["regla"], color_regla(cf["apta"]), cf.apply(motivo, axis=1))]
+    filas = [(t["regla"], color_regla(cf["apta"]), cf.apply(motivo_txt, axis=1, t=t))]
     prob, info = prob_modelo(vispera)
     decision = None
     if prob is not None:
@@ -436,19 +451,28 @@ with tab_r:
     sin_dato = cvd[["lluvia_6h", "viento_2m", "delta_t"]].isna().any(axis=1)
     col_paso = color_regla(cvd["apta"].fillna(False).astype(bool))
     col_paso[sin_dato] = GRIS
-    txt_paso = cvd.apply(lambda f: t["sin_dato"] if f[["lluvia_6h", "viento_2m", "delta_t"]].isna().any() else motivo(f), axis=1)
+    txt_paso = cvd.apply(lambda f: t["sin_dato"] if f[["lluvia_6h", "viento_2m", "delta_t"]].isna().any() else motivo_txt(f, t), axis=1)
     filas.append((t["paso"], col_paso, txt_paso))
-    st.altair_chart(franja(filas, t), width="stretch")
     real_no_apta = ~cvd["apta"].fillna(False).astype(bool) & ~sin_dato
     falsos_regla = int((cf["apta"] & real_no_apta).sum())
-    a, b = st.columns(2)
-    a.metric(f"{t['falsos']} · {t['regla']}", falsos_regla)
+    falsos_modelo = int((decision & real_no_apta).sum()) if decision is not None else None
+
+    # La comparación con / sin IA, como contraste: dos tarjetas del mismo tamaño.
+    tarjetas = (f'<div><div class="lbl">{t["regla"]}</div><div class="n" data-falsos="regla">{falsos_regla}</div>'
+                f'<div class="sub">{t["sub_r"]}</div></div>')
+    if falsos_modelo is not None:
+        clase = "gana" if falsos_modelo < falsos_regla else ("pierde" if falsos_modelo > falsos_regla else "")
+        tarjetas += (f'<div class="{clase}"><div class="lbl">{t["modelo"]}</div><div class="n" data-falsos="modelo">{falsos_modelo}</div>'
+                     f'<div class="sub">{t["sub_r"]}</div></div>')
+    st.markdown(f'<div class="versus">{tarjetas}</div>', unsafe_allow_html=True)
+    if falsos_modelo is not None:
+        st.markdown(f"**{t['frase_r'].format(r=falsos_regla, m=falsos_modelo)}**")
+    st.caption(t["franjas"])
+    st.altair_chart(franja(filas, t), width="stretch")
+    leyenda(t, gris=True)
     if sin_dato.any():
         st.caption(t["n_sin_dato"].format(n=int(sin_dato.sum())))
-    if decision is not None:
-        falsos_modelo = int((decision & real_no_apta).sum())
-        b.metric(f"{t['falsos']} · {t['modelo']}", falsos_modelo)
-    st.caption(f"Aplicar en una de esas horas arriesga la pasada entera: Bs {ha * costo:,.0f}".replace(",", ".") + f" ({ha} ha × Bs {costo}).")
+    st.caption(t["riesgo_r"].format(total=f"{ha * costo:,.0f}".replace(",", "."), ha=ha, costo=costo))
 
 with tab_e:
     r = AQUI / "resultados.md"
