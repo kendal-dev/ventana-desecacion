@@ -33,3 +33,8 @@ jobs:
           TZ: America/La_Paz          # «mañana» en la pantalla es el día siguiente en Bolivia
           PYTHONIOENCODING: utf-8
         run: python -m unittest discover -s pruebas -v
+
+      - name: Voz, las 12 frases de casos_voz.md (interpretar, sin Whisper ni micrófono)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python test_voz.py
