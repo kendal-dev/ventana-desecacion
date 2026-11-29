@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import wave
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -67,6 +68,37 @@ T = {
 CONDS = (("m_lluvia", "ok_lluvia"), ("m_viento", "ok_viento"), ("m_dt", "ok_delta_t"))
 
 _cerrojo = threading.Lock()   # Whisper y el cuaderno, de a uno
+
+# ---------- En vivo: lo que pasa con el celular, para que la pantalla de la laptop lo muestre ----------
+# .celular/estado.json: {fase, vivo, visto, texto, seg, tarjeta, ...}. Lo lee app.py cada segundo; si «vivo» tiene
+# más de 6 s (celular.py cerrado), la pantalla no muestra nada. Fases: esperando · conectado · grabando ·
+# procesando · listo · anotado · error.
+ESTADO = AQUI / ".celular" / "estado.json"
+_estado = {"fase": "esperando", "codigo": CODIGO}
+_cerrojo_estado = threading.Lock()
+
+
+def estado(**cambios):
+    """Actualiza el estado en vivo y lo escribe entero (temporal + reemplazo: la pantalla nunca lee medio archivo)."""
+    with _cerrojo_estado:
+        _estado.update(cambios, vivo=time.time())
+        if "fase" in cambios:
+            _estado["desde"] = time.time()
+        ESTADO.parent.mkdir(exist_ok=True)
+        tmp = ESTADO.with_suffix(".tmp")
+        tmp.write_text(json.dumps(_estado, ensure_ascii=False), encoding="utf-8")
+        for _ in range(5):   # en Windows el reemplazo falla si la pantalla justo lo está leyendo: se reintenta
+            try:
+                os.replace(tmp, ESTADO)
+                break
+            except PermissionError:
+                time.sleep(0.05)
+
+
+def _pulso():
+    while True:
+        estado()
+        time.sleep(2)
 
 
 # ---------- El audio: cualquier formato del celular -> WAV 16 kHz mono ----------
@@ -238,6 +270,20 @@ def crear_app():
     @app.post("/api/entrar")
     async def entrar(req: Request):
         _codigo((await req.json()).get("k"))
+        estado(fase="conectado", visto=time.time())
+        return {"ok": True}
+
+    @app.post("/api/latido")
+    async def latido(req: Request):
+        """El celular avisa cada 4 s que sigue con la página abierta; «grabando» cuando empieza a grabar."""
+        j = await req.json()
+        _codigo(j.get("k"))
+        cambios = {"visto": time.time()}
+        if j.get("fase") == "grabando":
+            cambios["fase"] = "grabando"
+        elif _estado.get("fase") == "esperando":
+            cambios["fase"] = "conectado"
+        estado(**cambios)
         return {"ok": True}
 
     @app.post("/api/voz")
@@ -246,19 +292,27 @@ def crear_app():
         datos = await req.body()
         if not datos:
             raise HTTPException(400, "sin audio")
+        estado(fase="procesando", visto=time.time(), kb=round(len(datos) / 1024))
         try:
             with _cerrojo:
                 texto, seg = voz.transcribir(a_wav(datos), idioma)
         except Exception as e:
+            estado(fase="error")
             return JSONResponse({"error": f"No se pudo leer el audio ({type(e).__name__}). Escribí la pregunta."}, 200)
         print(f"[{datetime.now():%H:%M:%S}] celular · {seg:.1f} s · «{texto}»", flush=True)
-        return {**responder(texto, idioma, ha, costo), "seg": round(seg, 1)}
+        r = {**responder(texto, idioma, ha, costo), "seg": round(seg, 1)}
+        estado(fase="listo", texto=texto, seg=r["seg"], tipo=r["tipo"], tarjeta=r.get("tarjeta"),
+               anotacion=r.get("anotacion"), hora=datetime.now().strftime("%H:%M:%S"))
+        return r
 
     @app.post("/api/texto")
     async def api_texto(req: Request):
         j = await req.json()
         _codigo(j.get("k"))
-        return responder(j.get("texto", ""), j.get("idioma", "es"), int(j.get("ha", 80)), int(j.get("costo", 150)))
+        r = responder(j.get("texto", ""), j.get("idioma", "es"), int(j.get("ha", 80)), int(j.get("costo", 150)))
+        estado(fase="listo", texto=r["texto"], seg=None, tipo=r["tipo"], tarjeta=r.get("tarjeta"),
+               anotacion=r.get("anotacion"), hora=datetime.now().strftime("%H:%M:%S"), visto=time.time())
+        return r
 
     @app.post("/api/anotar")
     async def api_anotar(req: Request):
@@ -275,6 +329,7 @@ def crear_app():
                                                  "decision_humana", "nota")})
         with _cerrojo:
             anotar(fila)
+        estado(fase="anotado", anotacion=a, hora=datetime.now().strftime("%H:%M:%S"), visto=time.time())
         print(f"[{datetime.now():%H:%M:%S}] celular · anotado en el cuaderno: {fila['decision_humana']} · {fila['lote']}", flush=True)
         return {"ok": True}
 
@@ -323,6 +378,8 @@ def main():
     print("  El celular tiene que estar en la misma red (mejor: el punto de acceso de la laptop).")
     print("  Sin internet. Ctrl+C para cerrar.")
     print("=" * 60 + "\n", flush=True)
+    estado(fase="esperando", ips=[ip for ip in ips if not ip.startswith("172.")] or ips)
+    threading.Thread(target=_pulso, daemon=True).start()
     cert = certificado()
     if cert:
         s = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=PUERTO_HTTPS, ssl_certfile=cert[0], ssl_keyfile=cert[1],

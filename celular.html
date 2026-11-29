@@ -117,11 +117,14 @@ async function post(url, cuerpo, tipo) {
 $("entrar").onclick = async () => {
   K = $("k").value.trim();
   try { await post("/api/entrar", JSON.stringify({k: K})); localStorage.setItem("ventana_k", K);
-        $("paso1").classList.add("oculto"); $("paso2").classList.remove("oculto"); }
+        $("paso1").classList.add("oculto"); $("paso2").classList.remove("oculto"); latir(); setInterval(latir, 4000); }
   catch (e) { $("errK").textContent = e.message; $("errK").classList.remove("oculto"); }
 };
 if (K) $("entrar").click();
 
+// La laptop muestra en vivo que el celular está conectado y cuándo graba.
+function latir(fase) { fetch("/api/latido", {method: "POST", headers: {"Content-Type": "application/json"},
+  body: JSON.stringify({k: K, fase: fase || ""})}).catch(() => {}); }
 function esperando(txt) { $("estado").innerHTML = '<span class="spin"></span>' + txt; }
 async function mandarAudio(blob) {
   esperando("La laptop está escuchando…");
@@ -145,6 +148,7 @@ $("mic").onclick = async () => {
     grabador.onstop = () => { flujo.getTracks().forEach(t => t.stop()); $("mic").classList.remove("rec"); $("mic").textContent = "🎙️";
                               mandarAudio(new Blob(trozos, {type: grabador.mimeType || mime})); };
     grabador.start();
+    latir("grabando");
     $("mic").classList.add("rec"); $("mic").textContent = "⏹"; $("estado").textContent = "Grabando… tocá para mandar";
   } catch (e) { $("estado").textContent = "El celular no dio el micrófono: " + e.message; }
 };

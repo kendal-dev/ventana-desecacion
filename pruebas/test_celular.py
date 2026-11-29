@@ -94,5 +94,20 @@ class Cuaderno(unittest.TestCase):
             self.assertFalse(list(Path(d).glob("*.tmp")))
 
 
+
+class EnVivo(unittest.TestCase):
+    def test_estado_para_la_pantalla(self):
+        """celular.py escribe la fase en .celular/estado.json; app.py la lee cada segundo."""
+        import json
+        import time
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(celular, "ESTADO", Path(d) / "estado.json"):
+            celular.estado(fase="procesando", kb=22)
+            e = json.loads((Path(d) / "estado.json").read_text(encoding="utf-8"))
+            self.assertEqual((e["fase"], e["kb"]), ("procesando", 22))
+            self.assertLess(time.time() - e["vivo"], 5)
+            celular.estado()   # el pulso no cambia la fase
+            self.assertEqual(json.loads((Path(d) / "estado.json").read_text(encoding="utf-8"))["fase"], "procesando")
+            self.assertFalse(list(Path(d).glob("*.tmp")))
+
 if __name__ == "__main__":
     unittest.main()

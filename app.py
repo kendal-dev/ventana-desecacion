@@ -7,6 +7,7 @@ import csv
 import hashlib
 import json
 import re
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -18,6 +19,7 @@ import diseno
 from regla import DATOS, HORA_DESDE, HORA_HASTA, cargar, condiciones, motivo
 
 VOZ = True   # Voz sin internet (Whisper small, voz.py). Con False la sección no aparece y no se carga nada.
+CELULAR_EN_VIVO = True   # Lo que pasa en el celular (celular.py), en vivo arriba. Sin celular.py abierto no aparece nada.
 
 AQUI = Path(__file__).parent
 VERDE, AMARILLO, ROJO, GRIS = "#2e9e5b", "#e3b23c", "#d1495b", "#9aa0a6"
@@ -588,6 +590,95 @@ st.markdown(diseno.cabecera(
     t["titulo"], t["sub"],
     diseno.chip("pin", t["chip_zona"]) + diseno.chip("satelite", f'{t["bajado"]}: {bajado_cab}')
     + diseno.chip("sinred", t["chip_offline"], "off")), unsafe_allow_html=True)
+
+
+VIVO_CSS = """<style>
+.vivo {border-radius: 18px; padding: 14px 18px; margin: 4px 0 10px; border: 1px solid rgba(120,200,150,.35);
+       background: rgba(30,90,60,.22); display: flex; flex-direction: column; gap: 8px; animation: vivoEntra .35s ease-out;}
+.vivo .fila {display: flex; align-items: center; gap: 12px; flex-wrap: wrap;}
+.vivo .pt {width: 14px; height: 14px; border-radius: 50%; background: #47c47a; flex: none; animation: vivoLatido 1.4s infinite;}
+.vivo .est {font-size: 20px; font-weight: 700;}
+.vivo .sub {font-size: 14.5px; opacity: .8;}
+.vivo .frase {font-size: 19px; font-style: italic;}
+.vivo.grabando {border-color: rgba(230,90,110,.6); background: rgba(160,40,60,.22);}
+.vivo.grabando .pt {background: #e0566e; animation-duration: .7s;}
+.vivo.procesando .pt {background: #e8c060; animation: none; border: 3px solid rgba(232,192,96,.3); border-top-color: #e8c060;
+                      background: transparent; animation: vivoGira .8s linear infinite;}
+.vivo.listo, .vivo.anotado {border-color: rgba(71,196,122,.7); animation: vivoEntra .35s ease-out, vivoBrillo 1.6s ease-out;}
+.vivo .ondas {display: inline-flex; gap: 3px; align-items: center; height: 22px;}
+.vivo .ondas i {width: 4px; border-radius: 2px; background: currentColor; animation: vivoOnda 1s ease-in-out infinite;}
+.vivo .ondas i:nth-child(2) {animation-delay: .15s} .vivo .ondas i:nth-child(3) {animation-delay: .3s}
+.vivo .ondas i:nth-child(4) {animation-delay: .45s} .vivo .ondas i:nth-child(5) {animation-delay: .6s}
+@keyframes vivoLatido {0% {box-shadow: 0 0 0 0 rgba(71,196,122,.6)} 100% {box-shadow: 0 0 0 14px rgba(71,196,122,0)}}
+@keyframes vivoGira {to {transform: rotate(360deg)}}
+@keyframes vivoEntra {from {opacity: 0; transform: translateY(-6px)} to {opacity: 1; transform: none}}
+@keyframes vivoBrillo {0% {box-shadow: 0 0 0 0 rgba(71,196,122,.55)} 100% {box-shadow: 0 0 0 22px rgba(71,196,122,0)}}
+@keyframes vivoOnda {0%, 100% {height: 5px} 50% {height: 22px}}
+@media (prefers-reduced-motion: reduce) {.vivo, .vivo * {animation: none !important}}
+</style>"""
+
+
+def _esc(x):
+    return str(x).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+@st.fragment(run_every=1)
+def celular_en_vivo():
+    """Lee .celular/estado.json (lo escribe celular.py) y muestra en qué está el celular. Solo lee: no decide nada.
+    Si celular.py no está abierto (el archivo no existe o su pulso tiene más de 6 s), no muestra nada."""
+    try:
+        e = json.loads((AQUI / ".celular" / "estado.json").read_text(encoding="utf-8"))
+    except Exception:
+        return
+    if time.time() - float(e.get("vivo", 0)) > 6:
+        return
+    es = idioma == "es"
+    fase = e.get("fase", "esperando")
+    conectado = time.time() - float(e.get("visto", 0)) < 12
+    if fase in ("listo", "anotado") and time.time() - float(e.get("desde", 0)) > 45:
+        fase = "conectado" if conectado else "esperando"   # el resultado queda 45 s y vuelve a escuchar
+    if fase == "conectado" and not conectado:
+        fase = "esperando"
+    ondas = '<span class="ondas">' + "<i></i>" * 5 + "</span>"
+    ip = (e.get("ips") or ["192.168.137.1"])[0]
+    textos = {
+        "esperando": ("Esperando al celular" if es else "Waiting for the phone",
+                      (f"Abrí https://{ip}:8601 · código {e.get('codigo', '')}" if es
+                       else f"Open https://{ip}:8601 · code {e.get('codigo', '')}")),
+        "conectado": ("📱 Celular conectado · escuchando…" if es else "📱 Phone connected · listening…",
+                      "Preguntale o dictale desde el celular. Sin internet." if es else "Ask or dictate from the phone. Offline."),
+        "grabando": (("🎙️ El celular está grabando " if es else "🎙️ The phone is recording ") + ondas,
+                     "Cuando toque otra vez, el audio llega acá por wifi." if es else "When tapped again, the audio comes here over wifi."),
+        "procesando": ("📥 Recibido desde el celular · Whisper lo está pasando a texto…" if es
+                       else "📥 Received from the phone · Whisper is transcribing…",
+                       (f"{e.get('kb', '')} KB de audio, procesados en esta laptop" if es else f"{e.get('kb', '')} KB of audio, processed on this laptop")),
+        "listo": ("✅ Recibido desde el celular" if es else "✅ Received from the phone",
+                  (f"{e.get('hora', '')} · entendido en {str(e.get('seg')).replace('.', ',')} s, sin internet" if es and e.get("seg")
+                   else f"{e.get('hora', '')}")),
+        "anotado": ("📒 Anotado en el cuaderno desde el celular" if es else "📒 Logged in the notebook from the phone", e.get("hora", "")),
+        "error": ("⚠️ No se pudo leer el audio del celular" if es else "⚠️ Could not read the phone's audio",
+                  "Pedile que lo escriba." if es else "Ask to type it."),
+    }
+    est, sub = textos.get(fase, textos["esperando"])
+    cuerpo = ""
+    if fase == "listo" and e.get("texto"):
+        cuerpo += f'<div class="frase">«{_esc(e["texto"])}»</div>'
+        tj = e.get("tarjeta")
+        if tj:
+            dets = "".join(f'<div class="det">{_esc(d)}</div>' for d in (tj.get("dets") or [])[:2])
+            cuerpo += (f'<div class="tarjeta {_esc(tj.get("clase", "t-gris"))}" style="margin:2px 0 0"><div class="dia">{_esc(tj.get("dia", ""))}</div>'
+                       f'<div class="que">{_esc(tj.get("que", ""))}</div>{dets}</div>')
+        elif e.get("anotacion"):
+            cuerpo += f'<div class="sub">{"Dictado: el celular muestra la anotación para revisar y confirmar." if es else "Dictation: the phone shows the note to review and confirm."}</div>'
+    if fase == "anotado" and e.get("anotacion"):
+        a = e["anotacion"]
+        cuerpo += f'<div class="frase">{_esc(a.get("decision_humana", ""))} · {_esc(a.get("lote", ""))} · {_esc(a.get("hectareas", ""))} ha · {_esc(a.get("ventana", ""))}</div>'
+    st.markdown(VIVO_CSS + f'<div class="vivo {fase}"><div class="fila"><span class="pt"></span><span class="est">{est}</span></div>'
+                f'<div class="sub">{_esc(sub) if "<" not in str(sub) else sub}</div>{cuerpo}</div>', unsafe_allow_html=True)
+
+
+if CELULAR_EN_VIVO:
+    celular_en_vivo()
 if jurado:
     tab_m, tab_r, tab_e, tab_c, tab_f = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"], t["fuentes"]])
 else:
