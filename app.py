@@ -642,7 +642,8 @@ def pestana_manana():
     st.markdown(diseno.panel_doble(diseno.reloj(colores, v, idioma, textos_h),
                                    diseno.kpis(c, int(decision.sum()), pron_dia, total, ha, costo, idioma)),
                 unsafe_allow_html=True)
-    st.markdown(diseno.tira_clima(c, pron_dia, clases, idioma), unsafe_allow_html=True)
+    st.markdown(diseno.tira_clima(c, pron_dia, clases, idioma, p, info["umbral"] if p is not None else None),
+                unsafe_allow_html=True)
 
     # 2. Cuando la regla y el modelo no coinciden, se explica con el número.
     res = leer_resultados()

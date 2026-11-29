@@ -21,6 +21,9 @@ TXT = {
                nasa_enso="Horas aptas por día en nov-dic, según el año", nasa_hoy="este mes", nasa_2026="2026 es año de El Niño (ONI {oni})",
                fases={"La Niña": "La Niña", "Neutro": "Neutro", "El Niño": "El Niño", "Niño fuerte": "Niño fuerte"},
                meses=["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], h_dia="h/día",
+               pct_sub="Los % de cada hora los calcula el modelo local: 💧 que no llueva en 6 h · 🌬️ viento de 3 a 12 km/h · 🌡️ Delta T de 2 a 10. La hora sale verde si «apta» llega a {u} %.",
+               p_lluvia="Probabilidad de que no llueva en las 6 h siguientes", p_viento="Probabilidad de viento en rango (3-12 km/h)",
+               p_dt="Probabilidad de Delta T en rango (2-10)", p_apta="Probabilidad de que la hora sea apta (las tres a la vez)", p_apta_c="apta",
                lluvia_l="Lluvia", nube_l="Nublado", sol_l="Despejado", parcial_l="Parcial"),
     "en": dict(reloj="Tomorrow's clock", reloj_sub="Each slice is one hour, 06:00 to 18:00. Green: OK to spray.",
                aplica="spray", espera="wait", sin_ventana="no suitable hour",
@@ -32,6 +35,9 @@ TXT = {
                nasa_enso="Suitable hours per day in Nov-Dec, by year type", nasa_hoy="this month", nasa_2026="2026 is an El Niño year (ONI {oni})",
                fases={"La Niña": "La Niña", "Neutro": "Neutral", "El Niño": "El Niño", "Niño fuerte": "Strong El Niño"},
                meses=["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], h_dia="h/day",
+               pct_sub="Each hour's % comes from the local model: 💧 no rain in 6 h · 🌬️ wind 3-12 km/h · 🌡️ Delta T 2-10. The hour turns green when «suitable» reaches {u} %.",
+               p_lluvia="Chance of no rain in the next 6 h", p_viento="Chance of wind in range (3-12 km/h)",
+               p_dt="Chance of Delta T in range (2-10)", p_apta="Chance the hour is suitable (all three at once)", p_apta_c="suitable",
                lluvia_l="Rain", nube_l="Cloudy", sol_l="Clear", parcial_l="Partly cloudy"),
 }
 
@@ -87,7 +93,7 @@ CSS = """<style>
 .barra {height: 6px; border-radius: 9px; background: #e6eee8; margin-top: 8px; overflow: hidden;}
 .barra i {display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #2e9e5b, #9ccc65); animation: llena 1.2s .3s ease both;}
 .horas {display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px 2px; scroll-snap-type: x mandatory;}
-.hc {flex: 0 0 82px; scroll-snap-align: start; border-radius: 16px; padding: 10px 6px 9px 6px; text-align: center; background: #fff;
+.hc {flex: 0 0 108px; scroll-snap-align: start; border-radius: 16px; padding: 10px 6px 9px 6px; text-align: center; background: #fff;
      border: 1px solid #e1ebe4; border-top: 6px solid #9aa0a6; animation: sube .5s ease both; transition: transform .2s;}
 .hc:hover {transform: translateY(-4px); box-shadow: 0 10px 20px -12px rgba(15,61,46,.5);}
 .hc.ok {border-top-color: #2e9e5b; background: linear-gradient(180deg, #effaf2, #fff 60%);}
@@ -102,6 +108,13 @@ CSS = """<style>
 .hc .w.malo, .hc .d.malo {color: #b8394a; font-weight: 700;}
 .chica {border-radius: 18px !important; padding: 14px 18px !important; background: linear-gradient(120deg, #fff, #f3f8f4) !important;
          border: 1px solid #dce8df !important; border-left: 6px solid #9ccc65 !important; animation: entra .6s ease both;}
+.pcts {margin-top: 6px; border-top: 1px dashed #dce8df; padding-top: 6px;}
+.pb {display: flex; align-items: center; gap: 3px; font-size: 11.5px; margin: 2px 0;}
+.pb span {width: 16px;} .pb b {flex: 1; height: 7px; border-radius: 6px; background: #edf1ee; overflow: hidden;}
+.pb b i {display: block; height: 100%; border-radius: 6px; animation: llena 1s .4s ease both;}
+.pb em {font-style: normal; font-weight: 700; color: #3a463f; width: 22px; text-align: right;}
+.pa {margin-top: 5px; font-size: 12.5px; font-weight: 800; color: #0f3d2e; background: #eef5f0; border-radius: 8px; padding: 2px 0;}
+.hc.ok .pa {background: #2e9e5b; color: #fff;} .hc.duda .pa {background: #e3b23c; color: #3a2a00;}
 .nasa svg {width: 100%; height: auto; display: block;}
 .barm {transform-box: fill-box; transform-origin: bottom; animation: crece .8s cubic-bezier(.2,.8,.2,1) both;}
 .bare {transform-box: fill-box; transform-origin: left; animation: crecex .9s cubic-bezier(.2,.8,.2,1) both;}
@@ -284,7 +297,7 @@ def panel_doble(izq, der):
 
 # ---------- el clima hora por hora ----------
 
-def tira_clima(c, pron_dia, clases, idioma):
+def tira_clima(c, pron_dia, clases, idioma, prob=None, umbral=None):
     """clases: serie 'ok' / 'duda' / 'no' por hora (lo que ya decidió app.py)."""
     tx = TXT[idioma]
     nombres = {"lluvia": tx["lluvia_l"], "nube": tx["nube_l"], "sol": tx["sol_l"], "parcial": tx["parcial_l"]}
@@ -294,18 +307,33 @@ def tira_clima(c, pron_dia, clases, idioma):
         p = pron_dia.loc[h] if h in pron_dia.index else None
         lluvia = float(p["precipitation"]) if p is not None else 0.0
         nubes = float(p["cloud_cover"]) if p is not None and "cloud_cover" in p else 0.0
-        prob = p["precipitation_probability"] if p is not None and "precipitation_probability" in p else None
+        pp = p["precipitation_probability"] if p is not None and "precipitation_probability" in p else None
         dire = float(p["wind_direction_10m"]) if p is not None and "wind_direction_10m" in p else 0.0
         cielo = tipo_cielo(lluvia, nubes)
-        prob_txt = f'💧 {int(prob)} %' if prob is not None and not pd.isna(prob) else "&nbsp;"
+        prob_txt = f'🌧️ {int(pp)} %' if pp is not None and not pd.isna(pp) else "&nbsp;"
         tarjetas.append(
             f'<div class="hc {clases.loc[h]}" style="animation-delay:{0.035 * i:.2f}s" title="{nombres[cielo]}">'
             f'<div class="h">{h.hour:02d}</div><div class="ic">{icono(cielo)}</div>'
             f'<div class="r" title="{tx["prob"]}">{prob_txt}</div>'
             f'<div class="w{"" if f["ok_viento"] else " malo"}">{flecha(dire)}{_coma(float(f["viento_2m"]), idioma, 0)} {tx["kmh"]}</div>'
-            f'<div class="d{"" if f["ok_delta_t"] else " malo"}">ΔT {_coma(float(f["delta_t"]), idioma)}</div></div>')
-    return _una_linea(f'<div class="panel"><h3>🌦️ {tx["clima"]}</h3><div class="s">{tx["clima_sub"]}</div>'
+            f'<div class="d{"" if f["ok_delta_t"] else " malo"}">ΔT {_coma(float(f["delta_t"]), idioma)}</div>'
+            f'<div class="d">☔ {_coma(float(f["lluvia_6h"]), idioma)} mm/6 h</div>'
+            + (_porcentajes(prob.loc[h], tx) if prob is not None and h in prob.index else "") + '</div>')
+    explica = tx["pct_sub"].format(u=_coma(100 * umbral, idioma)) if prob is not None and umbral is not None else ""
+    return _una_linea(f'<div class="panel"><h3>🌦️ {tx["clima"]}</h3><div class="s">{tx["clima_sub"]} {explica}</div>'
                       f'<div class="horas">{"".join(tarjetas)}</div></div>')
+
+
+def _porcentajes(fila, tx):
+    """Lo que calculó el modelo para esa hora: la probabilidad de cada condición y la de que la hora sea apta."""
+    def barra(ic, nombre, v):
+        pc = round(100 * float(v))
+        col = "#2e9e5b" if pc >= 70 else ("#e3b23c" if pc >= 40 else "#d1495b")
+        return (f'<div class="pb" title="{nombre}: {pc} %"><span>{ic}</span><b><i style="width:{pc}%;background:{col}"></i></b>'
+                f'<em>{pc}</em></div>')
+    pa = round(100 * float(fila["p_apta"]))
+    return ('<div class="pcts">' + barra("💧", tx["p_lluvia"], fila["ok_lluvia"]) + barra("🌬️", tx["p_viento"], fila["ok_viento"])
+            + barra("🌡️", tx["p_dt"], fila["ok_delta_t"]) + f'<div class="pa" title="{tx["p_apta"]}">{tx["p_apta_c"]} {pa} %</div></div>')
 
 
 # ---------- el contexto NASA POWER (lo escribe clima_nasa.py; acá solo se lee y se dibuja) ----------
