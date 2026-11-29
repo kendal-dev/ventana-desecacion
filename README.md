@@ -62,6 +62,26 @@ Medido en 332 días y 4.278 horas de trabajo de 2026 que el modelo nunca vio.
 
 ## Cómo funciona
 
+```mermaid
+flowchart LR
+    subgraph D["datos/ (todo local, anda sin internet)"]
+        E["Estación Viru Viru<br/>METAR SLVR · IEM<br/>la verdad"]
+        V["Pronóstico de la víspera<br/>Open-Meteo _previous_day1"]
+        P["Pronóstico de mañana<br/>Open-Meteo, guardado"]
+    end
+    V --> R["regla.py<br/>SIN IA: umbrales fijos"]
+    V --> M["modelo.py<br/>CON IA: 3 LightGBM<br/>p apta = producto"]
+    E -- "entrena antes de 2026" --> M
+    R --> EV["evaluar.py<br/>mide en 2026<br/>escribe resultados.md"]
+    M --> EV
+    E -- "cuenta los verdes falsos" --> EV
+    P --> APP["app.py<br/>la pantalla"]
+    R --> APP
+    M --> APP
+    EV -- "cifras" --> APP
+    APP --> H(["Decide la persona<br/>Aplico o Espero<br/>cuaderno de campo"])
+```
+
 1. `bajar_datos.py` baja tres cosas:
    - la **verdad**: observaciones horarias reales del aeropuerto Viru Viru (METAR SLVR), del archivo
      público del Iowa Environmental Mesonet;
@@ -83,6 +103,7 @@ python evaluar.py          # mide
 python clima_nasa.py       # contexto de 25 años (NASA POWER + El Niño)
 streamlit run app.py       # pantalla
 python test_voz.py --humo --app   # voz: 12 frases, prueba sin internet y la pantalla con AppTest
+python -m unittest discover -s pruebas -v   # pruebas (ver abajo)
 ```
 
 ## Voz, sin internet
@@ -103,6 +124,25 @@ Un jurado nos sugirió el 29/11 (~11:40) agregar voz con modelos locales. En la 
 - Los 12 casos se escribieron antes del código (`casos_voz.md`): pasan 12 de 12. Se apaga con `VOZ = False`
   arriba de `app.py`.
 
+## Pruebas
+
+```
+python -m unittest discover -s pruebas -v
+```
+
+- 34 pruebas con `unittest` (de la librería estándar), unos 10 segundos en la laptop y sin internet.
+  GitHub Actions las corre en cada push y pull request (`.github/workflows/pruebas.yml`, Ubuntu, Python 3.14).
+- `pruebas/test_regla.py`: los umbrales de la regla con casos hechos a mano (viento de 3 a 12 km/h a 2 m,
+  Delta T de 2 a 10, 6 h sin lluvia).
+- `pruebas/test_sin_fuga.py`: al modelo solo le entra el pronóstico de la víspera (`_previous_day1`) y la hora;
+  entrena solo con horas anteriores al 01/01/2026; los umbrales se eligen en 2025-07 a 2025-12, y si 2026
+  fuera otro no cambian.
+- `pruebas/test_resultados.py`: corre `evaluar.py` en una copia temporal del repo y comprueba que escribe el
+  mismo `resultados.md` (892/485/406, 918/452/420, 79 con intervalo de 16 a 139, 15/06 = 9 contra 2) y que
+  este README cita los mismos números.
+- `pruebas/test_app.py`: la pantalla arranca en español y en inglés, sin errores, con sus cinco pestañas y
+  con el modelo cargado.
+
 ## Datos e IA responsables
 
 - **Fuentes:** METAR SLVR (Iowa Environmental Mesonet) y Open-Meteo. Abiertas, sin datos personales.
@@ -117,6 +157,8 @@ Un jurado nos sugirió el 29/11 (~11:40) agregar voz con modelos locales. En la 
 - **Decide la persona:** la pantalla da una recomendación y el porqué; la etiqueta del producto manda.
 - **Límites:** una sola estación (aeropuerto, a unos 35 km de Montero); el METAR da lluvia "sí/no", sin
   milímetros; menos de tres años de datos; no detecta inversión térmica (solo avisa).
+- **Fichas:** [FICHA_MODELO.md](FICHA_MODELO.md) (el modelo: uso previsto, métricas, límites, riesgos y
+  supervisión humana) y [datos/LEEME.md](datos/LEEME.md) (cada archivo de datos, su fuente y sus condiciones de uso).
 
 ## Lo que probamos y no funcionó
 
