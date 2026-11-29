@@ -50,7 +50,7 @@ T = {
                "la hora sea apta llega como mucho a {pmax} % (hace falta {umbral} %). En 2026, a igual cantidad de avisos, "
                "el modelo dio {menos} % menos verdes falsos que la regla fija (resultados.md §1).",
                choque_inv="El modelo ve {n} hora(s) apta(s) ({lista}) que la regla fija descarta.",
-               pasado="Pasado mañana · {dia}", pasado_si="mejor ventana de {a} a {b} ({n} h)",
+               franja_de="{dia} · hora por hora", pasado="Pasado mañana · {dia}", pasado_si="mejor ventana de {a} a {b} ({n} h)",
                pasado_no="tampoco hay ventana. {lista}",
                duda_l="Apta justa (el modelo duda)", gris_l="Sin dato de la estación",
                tooltip="Tocá o pasá el mouse por una hora para ver el porqué.",
@@ -112,7 +112,7 @@ T = {
                "the hour is suitable reaches at most {pmax} % (it needs {umbral} %). In 2026, with the same number of alerts, "
                "the model gave {menos} % fewer false greens than the fixed rule (resultados.md §1).",
                choque_inv="The model sees {n} suitable hour(s) ({lista}) that the fixed rule rejects.",
-               pasado="Day after tomorrow · {dia}", pasado_si="best window from {a} to {b} ({n} h)",
+               franja_de="{dia} · hour by hour", pasado="Day after tomorrow · {dia}", pasado_si="best window from {a} to {b} ({n} h)",
                pasado_no="no window either. {lista}",
                duda_l="Barely suitable (the model hesitates)", gris_l="No station data",
                tooltip="Tap or hover an hour to see why.",
@@ -368,6 +368,7 @@ footer {visibility: hidden;}
 .t-ok {background: #2e9e5b;} .t-no {background: #b8394a;} .t-gris {background: #5f6b64;}
 .chica {border-radius: 12px; padding: 12px 16px; background: #fff; border: 1px solid #d9e3dc; margin: 4px 0 10px 0;}
 .chica b {font-size: 17px;}
+.rotulo {font-size: 17px; font-weight: 700; color: #1f2a24; margin: 14px 0 -4px 0;}
 .leyenda {display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; color: #3a463f; margin: -6px 0 6px 0;}
 .leyenda span {display: inline-flex; align-items: center; gap: 6px;}
 .leyenda i {width: 14px; height: 14px; border-radius: 3px; display: inline-block;}
@@ -448,20 +449,8 @@ with tab_m:
     elif p is not None and c["apta"].sum() == 0 and decision.sum() > 0:
         st.info(t["choque_inv"].format(n=int(decision.sum()), lista=horas_txt(decision)))
 
-    # 3. Pasado mañana, si el pronóstico guardado lo trae completo (sirve sin internet).
-    pm = manana + timedelta(days=1)
-    c2 = del_dia(c_all, pm)
-    if len(c2) == HORA_HASTA - HORA_DESDE + 1:
-        d2 = c2["apta"]
-        if prob is not None:
-            d2 = del_dia(prob, pm)["p_apta"] >= info["umbral"]
-        v2 = mejor_ventana(d2)
-        txt2 = (t["pasado_si"].format(a=f"{v2[0].hour:02d}:00", b=f"{v2[0].hour + v2[1]:02d}:00", n=v2[1]) if v2
-                else t["pasado_no"].format(lista=t["en_pron"].format(lista=lo_que_falla(c2, t))))
-        st.markdown(f'<div class="chica"><b>{t["pasado"].format(dia=t["w_dias"][pm.weekday()] + " " + pm.strftime("%d/%m"))}</b>'
-                    f' · {txt2}</div>', unsafe_allow_html=True)
-
-    # 4. El porqué: la franja, su leyenda y la tabla hora por hora.
+    # 3. El porqué: la franja, su leyenda y la tabla hora por hora.
+    st.markdown(f'<div class="rotulo">{t["franja_de"].format(dia=dia_txt)}</div>', unsafe_allow_html=True)
     st.altair_chart(franja(filas, t), width="stretch")
     leyenda(t)
     with st.expander(t["hxh"]):
@@ -474,6 +463,19 @@ with tab_m:
         tabla[t["regla"]] = [("✔ " if a_ else "✖ ") + m for a_, m in zip(c["apta"], c.apply(motivo_txt, axis=1, t=t))]
         st.dataframe(tabla, hide_index=True, width="stretch", height=36 * (len(tabla) + 1) + 4,
                      column_config={"Delta T": st.column_config.NumberColumn("Delta T", help=t["c_dt_help"], format="%.1f")})
+
+    # 4. Pasado mañana, si el pronóstico guardado lo trae completo (sirve sin internet).
+    pm = manana + timedelta(days=1)
+    c2 = del_dia(c_all, pm)
+    if len(c2) == HORA_HASTA - HORA_DESDE + 1:
+        d2 = c2["apta"]
+        if prob is not None:
+            d2 = del_dia(prob, pm)["p_apta"] >= info["umbral"]
+        v2 = mejor_ventana(d2)
+        txt2 = (t["pasado_si"].format(a=f"{v2[0].hour:02d}:00", b=f"{v2[0].hour + v2[1]:02d}:00", n=v2[1]) if v2
+                else t["pasado_no"].format(lista=t["en_pron"].format(lista=lo_que_falla(c2, t))))
+        st.markdown(f'<div class="chica"><b>{t["pasado"].format(dia=t["w_dias"][pm.weekday()] + " " + pm.strftime("%d/%m"))}</b>'
+                    f' · {txt2}</div>', unsafe_allow_html=True)
 
     # 5. Cuánto confiar y cuánto está en juego (con el supuesto a la vista).
     r_pct = dato(res, r"^\| Regla fija \(sin IA\) \| \d+ \| \d+ \| ([\d.]+) %")
