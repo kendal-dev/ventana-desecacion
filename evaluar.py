@@ -1,0 +1,122 @@
+"""La tabla con y sin IA, medida en 2026 (días que el modelo nunca vio). Escribe resultados.md.
+
+Verdad: la estación real del aeropuerto Viru Viru (METAR SLVR).
+
+Enfoques:
+1. Regla fija      : pronóstico de la víspera + umbrales (lo que hace Agrofy). SIN IA.
+2. Regla prudente  : la misma regla con márgenes más duros (9 h sin lluvia, viento 4-11 km/h). SIN IA.
+                     Contesta "¿y si solo endurezco los umbrales?".
+3. Modelo          : tres LightGBM que corrigen el pronóstico con la estación. CON IA.
+                     Se mide (a) con los umbrales elegidos en 2025 y (b) dando exactamente los mismos
+                     verdes que cada regla, para que la comparación sea pareja.
+
+Uso:  python evaluar.py
+"""
+import numpy as np
+import pandas as pd
+
+from modelo import CORTE_PRUEBA, PIEZAS, cargar_modelo, predecir, tabla, umbral_para
+from regla import cargar, condiciones, contar, delta_t, viento_2m
+
+CASOS_FIJOS = {1: "2026-08-15", 3: "2026-06-14", 4: "2026-03-19", 5: "2026-03-13",
+               6: "2026-02-10", 7: "2026-11-25"}
+NOMBRE = {"ok_lluvia": "6 h sin lluvia", "ok_viento": "Viento entre 3 y 12 km/h", "ok_delta_t": "Delta T entre 2 y 10"}
+
+
+def fila(nombre, pred, real):
+    c = contar(pred, real)
+    fp = round(100 * c["verdes_falsos"] / max(c["verdes_dados"], 1), 1)
+    pp = round(100 * c["verdes_perdidos"] / max(c["aptas_reales"], 1), 1)
+    return f"| {nombre} | {c['verdes_dados']} | {c['verdes_falsos']} | {fp} % | {c['verdes_perdidos']} | {pp} % |", c
+
+
+def main():
+    X, cv, cf = tabla()
+    verdad, vispera = cargar()
+    prudente = condiciones(vispera, horas_lluvia=9, v_min=4, v_max=11)["apta"].reindex(X.index)
+    modelos, info = cargar_modelo()
+    t = X.index >= CORTE_PRUEBA
+    X, cv, cf, prudente = X[t], cv[t], cf[t], prudente[t]
+    pr = predecir(modelos, X)
+    p, real = pr["p_apta"], cv["apta"]
+    dias = X.index.normalize().nunique()
+
+    cab = ["| Enfoque | Verdes dados | Verdes falsos | % de sus verdes que eran falsos | Verdes perdidos | % de las aptas que perdió |",
+           "|---|---|---|---|---|---|"]
+    f_regla, c_regla = fila("Regla fija (sin IA)", cf["apta"], real)
+    f_prud, c_prud = fila("Regla prudente (sin IA)", prudente, real)
+    f_m1, c_m1 = fila("Modelo, mismos verdes que la regla fija", p >= umbral_para(p, c_regla["verdes_dados"]), real)
+    f_m2, c_m2 = fila("Modelo, mismos verdes que la regla prudente", p >= umbral_para(p, c_prud["verdes_dados"]), real)
+    f_u1, _ = fila(f"Modelo, umbral {info['umbral']} (elegido en 2025)", p >= info["umbral"], real)
+    f_u2, _ = fila(f"Modelo, umbral cauto {info['umbral_cauto']} (elegido en 2025)", p >= info["umbral_cauto"], real)
+
+    def baja(a, b):
+        return round(100 * (a - b) / max(a, 1), 1)
+
+    L = ["# Resultados", "",
+         f"Medido en 2026: **{dias} días, {len(X)} horas de trabajo** (06:00 a 18:00) que el modelo nunca vio.",
+         f"Entrenado con {info['horas_entrenamiento']} horas anteriores al {CORTE_PRUEBA}. Umbrales elegidos en 2025, no en 2026.",
+         "Verdad: estación real del aeropuerto Viru Viru (METAR SLVR, Warnes). Pronóstico: Open-Meteo, emitido la víspera.", "",
+         f"Horas aptas de verdad en 2026: {int(real.sum())} de {len(X)} ({round(100 * real.mean(), 1)} %).", "",
+         "## 1. La decisión completa: ¿esta hora es apta?", "", *cab, f_regla, f_m1, f_prud, f_m2, f_u1, f_u2, "",
+         "- **Verde falso:** dijo «apta» y no lo era (el producto se lava o hay deriva). Es el error caro.",
+         "- **Verde perdido:** dijo «no apta» y sí lo era (se perdió una ventana buena).",
+         f"- A igual cantidad de verdes que la regla fija, el modelo baja los verdes falsos {baja(c_regla['verdes_falsos'], c_m1['verdes_falsos'])} % "
+         f"({c_regla['verdes_falsos']} → {c_m1['verdes_falsos']}) y los perdidos {baja(c_regla['verdes_perdidos'], c_m1['verdes_perdidos'])} %.",
+         f"- A igual cantidad que la regla prudente: verdes falsos {baja(c_prud['verdes_falsos'], c_m2['verdes_falsos'])} % menos "
+         f"({c_prud['verdes_falsos']} → {c_m2['verdes_falsos']}).", "",
+         "## 2. Condición por condición: ¿quién acierta más?", "",
+         "| Condición | Regla fija acierta | Modelo acierta | Diferencia |", "|---|---|---|---|"]
+    for k in PIEZAS:
+        a = 100 * (cf[k] == cv[k]).mean()
+        b = 100 * ((pr[k] >= 0.5) == cv[k]).mean()
+        L.append(f"| {NOMBRE[k]} | {a:.1f} % | {b:.1f} % | {b - a:+.1f} puntos |")
+    siempre = {k: 100 * max(cv[k].mean(), 1 - cv[k].mean()) for k in PIEZAS}
+    L += ["", "Referencia tonta (decir siempre lo más común): " + " · ".join(f"{NOMBRE[k]} {siempre[k]:.1f} %" for k in PIEZAS) + ".", ""]
+    v_real = viento_2m(verdad["wind_speed_10m"]).reindex(X.index)
+    v_pron = viento_2m(vispera["wind_speed_10m"]).reindex(X.index)
+    L += [f"Error medio del viento del pronóstico crudo contra la estación: {(v_pron - v_real).abs().mean():.1f} km/h "
+          f"(sesgo {(v_pron - v_real).mean():+.1f} km/h, a 2 m).", ""]
+
+    d = pd.DataFrame({"real": real, "regla": cf["apta"], "modelo": p >= umbral_para(p, c_regla["verdes_dados"])})
+    for n in ("regla", "modelo"):
+        d[f"falso_{n}"] = d[n] & ~d["real"]
+        d[f"perdido_{n}"] = ~d[n] & d["real"]
+    cols = ["falso_regla", "falso_modelo", "perdido_regla", "perdido_modelo"]
+    por_mes, por_dia = d.groupby(d.index.to_period("M"))[cols].sum(), d.groupby(d.index.normalize())[cols].sum()
+    L += ["## 3. Mes por mes (mismos verdes que la regla fija): dónde gana y dónde pierde", "",
+          "| Mes | Falsos regla | Falsos modelo | Perdidos regla | Perdidos modelo | |", "|---|---|---|---|---|---|"]
+    for mes, r in por_mes.iterrows():
+        marca = "el modelo pierde" if r.falso_modelo > r.falso_regla else ""
+        L.append(f"| {mes} | {int(r.falso_regla)} | {int(r.falso_modelo)} | {int(r.perdido_regla)} | {int(r.perdido_modelo)} | {marca} |")
+
+    # casos 8, 9 y 10: se eligen mirando SOLO la regla y la verdad, nunca el modelo
+    seco_ventoso = cv["ok_lluvia"] & (cv["viento_2m"] > 12)
+    casos = dict(CASOS_FIJOS)
+    casos[8] = str(por_dia["falso_regla"].idxmax().date())
+    casos[9] = str(seco_ventoso.groupby(X.index.normalize()).sum().idxmax().date())
+    casos[10] = str(por_dia["perdido_regla"].idxmax().date())
+    L += ["", "## 4. Los 10 casos", "",
+          "| # | Fecha | Horas aptas reales | Falsos regla | Falsos modelo | Perdidos regla | Perdidos modelo |",
+          "|---|---|---|---|---|---|---|"]
+    for n in sorted(casos):
+        dia = pd.Timestamp(casos[n])
+        if dia in por_dia.index:
+            r = por_dia.loc[dia]
+            aptas = int(d.loc[d.index.normalize() == dia, "real"].sum())
+            L.append(f"| {n} | {dia.strftime('%d/%m/%Y')} | {aptas} | {int(r.falso_regla)} | {int(r.falso_modelo)} | {int(r.perdido_regla)} | {int(r.perdido_modelo)} |")
+        else:
+            L.append(f"| {n} | {dia.strftime('%d/%m/%Y')} | sin datos | | | | |")
+    L += ["", "El caso 2 (26/11/2025) cae en el período de entrenamiento: no se mide.", "",
+          "## Límites", "",
+          "- Una sola estación (aeropuerto, a unos 35 km de Montero). En otro lote el viento y la lluvia cambian.",
+          "- El METAR da el viento en nudos enteros y la lluvia como «llovió / no llovió», sin milímetros.",
+          "- Son menos de tres años de datos, con un solo verano completo de entrenamiento.",
+          "- Los umbrales (3-12 km/h, Delta T 2-10, 6 h sin lluvia) son de guías argentinas (INTA) y de la etiqueta; no hallamos una guía boliviana."]
+    texto = "\n".join(L) + "\n"
+    open("resultados.md", "w", encoding="utf-8").write(texto)
+    print(texto.encode("ascii", "replace").decode())
+
+
+if __name__ == "__main__":
+    main()
