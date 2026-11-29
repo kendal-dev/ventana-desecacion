@@ -12,11 +12,15 @@ Enfoques:
 
 Uso:  python evaluar.py
 """
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 from modelo import CORTE_PRUEBA, PIEZAS, cargar_modelo, predecir, tabla, umbral_para
 from regla import cargar, condiciones, contar, delta_t, viento_2m
+
+AQUI = Path(__file__).parent
 
 CASOS_FIJOS = {1: "2026-08-15", 3: "2026-06-14", 4: "2026-03-19", 5: "2026-03-13",
                6: "2026-02-10", 7: "2026-11-25"}
@@ -112,7 +116,7 @@ def main():
     dif = (por_dia["falso_regla"] - por_dia["falso_modelo"]).sort_values()
     gana, pierde = [str(x.date()) for x in dif.index[-3:][::-1]], [str(x.date()) for x in dif.index[:2]]
     import json
-    json.dump({"gana": gana, "pierde": pierde}, open("datos/demo.json", "w"))
+    json.dump({"gana": gana, "pierde": pierde}, open(AQUI / "datos" / "demo.json", "w"))
     L += ["## 5. Días para la demo", "",
           "- Donde más gana el modelo (menos verdes falsos que la regla): " + ", ".join(
               f"{pd.Timestamp(x).strftime('%d/%m/%Y')} ({int(por_dia.loc[x, 'falso_regla'])} contra {int(por_dia.loc[x, 'falso_modelo'])})" for x in gana) + ".",
@@ -124,7 +128,7 @@ def main():
           "- Son menos de tres años de datos, con un solo verano completo de entrenamiento.",
           "- Los umbrales (3-12 km/h, Delta T 2-10, 6 h sin lluvia) son de guías argentinas (INTA) y de la etiqueta; no hallamos una guía boliviana."]
     texto = "\n".join(L) + "\n"
-    open("resultados.md", "w", encoding="utf-8").write(texto)
+    open(AQUI / "resultados.md", "w", encoding="utf-8").write(texto)
     print(texto.encode("ascii", "replace").decode())
 
 
