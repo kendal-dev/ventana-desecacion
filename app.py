@@ -37,22 +37,22 @@ T = {
                "Al amanecer y al atardecer, con viento menor a 3 km/h, puede haber inversión térmica: no aplicar.",
                fecha="Elegí un día de 2026 (el modelo nunca lo vio)", falsos="Horas marcadas aptas que NO lo eran",
                horas="horas", idioma="Idioma", hora="Hora", porque="Por qué",
-               viejo="El pronóstico guardado es de hace {dias} día(s), no de hoy. Tocá «Actualizar pronóstico».",
+               viejo="El pronóstico guardado es de hace {dias}, no de hoy. Tocá «Actualizar pronóstico».",
                sin_horas="El pronóstico guardado no trae horas de mañana. Tocá «Actualizar pronóstico».",
-               sin_dato="sin dato de la estación", n_sin_dato="{n} hora(s) sin dato de la estación (en gris): no cuentan como falsos.",
+               sin_dato="sin dato de la estación", n_sin_dato="{n} sin dato de la estación (en gris): no cuentan como falsos.",
                costo_help="Supuesto de ejemplo: no hay una cifra pública para Santa Cruz. Escribí tu costo real.",
                chip_zona="Norte Integrado, Santa Cruz", chip_offline="Funciona sin internet: modelo y datos locales",
-               aplica_de="Aplicá de {a} a {b}", espera="Esperá: no hay ninguna hora apta", n_horas="{n} hora(s) seguidas aptas",
-               decide_modelo="Lo decide el modelo local (IA) · la regla fija marca {n} hora(s) apta(s)",
+               aplica_de="Aplicá de {a} a {b}", espera="Esperá: no hay ninguna hora apta", n_horas="{n}",
+               decide_modelo="Lo decide el modelo local (IA) · la regla fija marca {n}",
                decide_regla="Lo decide la regla fija (no hay modelo guardado)",
                en_pron="En el pronóstico: {lista}", de_h="{k} de {n} h",
                m_lluvia="lluvia en las 6 h siguientes", m_viento="viento fuera de 3-12 km/h",
                m_dt="aire muy seco o muy húmedo (Delta T fuera de 2-10)",
                tm="sin lluvia {a} % · viento en rango {b} % · Delta T en rango {c} % · apta {d} %",
-               choque="La regla fija ve {n} hora(s) apta(s) ({lista}). El modelo las descarta: la probabilidad de que "
+               choque="La regla fija ve {n} ({lista}). El modelo {las} descarta: la probabilidad de que "
                "la hora sea apta llega como mucho a {pmax} % (hace falta {umbral} %). En 2026, a igual cantidad de avisos, "
                "el modelo dio {menos} % menos verdes falsos que la regla fija (resultados.md §1).",
-               choque_inv="El modelo ve {n} hora(s) apta(s) ({lista}) que la regla fija descarta.",
+               choque_inv="El modelo ve {n} ({lista}) que la regla fija descarta.",
                franja_de="{dia} · hora por hora", pasado="Pasado mañana · {dia}", pasado_si="mejor ventana de {a} a {b} ({n} h)",
                pasado_no="tampoco hay ventana. {lista}",
                duda_l="Apta justa (el modelo duda)", gris_l="Sin dato de la estación",
@@ -67,10 +67,12 @@ T = {
                c_p="Modelo: probabilidad de apta (%)",
                tu_decision="Tu decisión (la IA sugiere, vos decidís)", aplico="Aplico", espero="Espero",
                responsable="Quién decide (responsable)", ultimas="Últimas anotaciones del cuaderno",
+               pl=dict(d=("día", "días"), h=("hora", "horas"), ha=("hora apta", "horas aptas"), las=("la", "las"),
+                       has=("hora apta seguida", "horas aptas seguidas"), hm=("hora que no servía", "horas que no servían")),
                w_dias=["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
                elegir="Elegí un día real de 2026", gana="gana el modelo", pierde="pierde el modelo", otro="Otro día",
                franjas="Franjas 1 y 2: lo que se veía la víspera · franja 3: lo que pasó de verdad en la estación de Viru Viru",
-               frase_r="Si hubiera seguido la regla, aplicaba en {r} hora(s) que no servían; con el modelo, en {m}.",
+               frase_r="Si hubiera seguido la regla, aplicaba en {r}; con el modelo, en {m}.",
                sub_r="horas que dijo «apta» y la estación midió que no",
                e_regla="Regla fija (sin IA)", e_regla_s="verdes falsos de {d} avisos ({pct} %)",
                e_mod="Modelo local (IA), mismos avisos", e_mod_s="de {d} avisos ({pct} %) · {menos} % menos que la regla",
@@ -103,22 +105,22 @@ T = {
                "At dawn and dusk, with wind under 3 km/h, a thermal inversion is possible: do not spray.",
                fecha="Pick a day of 2026 (never seen by the model)", falsos="Hours marked suitable that were NOT",
                horas="hours", idioma="Language", hora="Hour", porque="Why",
-               viejo="The saved forecast is {dias} day(s) old, not from today. Press «Refresh forecast».",
+               viejo="The saved forecast is {dias} old, not from today. Press «Refresh forecast».",
                sin_horas="The saved forecast has no hours for tomorrow. Press «Refresh forecast».",
-               sin_dato="no station data", n_sin_dato="{n} hour(s) without station data (grey): not counted as false.",
+               sin_dato="no station data", n_sin_dato="{n} without station data (grey): not counted as false.",
                costo_help="Example assumption: there is no public figure for Santa Cruz. Type your real cost.",
                chip_zona="Norte Integrado, Santa Cruz", chip_offline="Works offline: local model and data",
-               aplica_de="Spray from {a} to {b}", espera="Wait: no suitable hour", n_horas="{n} suitable hour(s) in a row",
-               decide_modelo="Decided by the local model (AI) · the fixed rule marks {n} suitable hour(s)",
+               aplica_de="Spray from {a} to {b}", espera="Wait: no suitable hour", n_horas="{n}",
+               decide_modelo="Decided by the local model (AI) · the fixed rule marks {n}",
                decide_regla="Decided by the fixed rule (no saved model)",
                en_pron="In the forecast: {lista}", de_h="{k} of {n} h",
                m_lluvia="rain within the next 6 h", m_viento="wind outside 3-12 km/h",
                m_dt="air too dry or too humid (Delta T outside 2-10)",
                tm="no rain {a} % · wind in range {b} % · Delta T in range {c} % · suitable {d} %",
-               choque="The fixed rule sees {n} suitable hour(s) ({lista}). The model rejects them: the probability that "
+               choque="The fixed rule sees {n} ({lista}). The model rejects {las}: the probability that "
                "the hour is suitable reaches at most {pmax} % (it needs {umbral} %). In 2026, with the same number of alerts, "
                "the model gave {menos} % fewer false greens than the fixed rule (resultados.md §1).",
-               choque_inv="The model sees {n} suitable hour(s) ({lista}) that the fixed rule rejects.",
+               choque_inv="The model sees {n} ({lista}) that the fixed rule rejects.",
                franja_de="{dia} · hour by hour", pasado="Day after tomorrow · {dia}", pasado_si="best window from {a} to {b} ({n} h)",
                pasado_no="no window either. {lista}",
                duda_l="Barely suitable (the model hesitates)", gris_l="No station data",
@@ -133,10 +135,12 @@ T = {
                c_p="Model: probability of suitable (%)",
                tu_decision="Your decision (the AI suggests, you decide)", aplico="I spray", espero="I wait",
                responsable="Who decides (responsible)", ultimas="Latest field notebook entries",
+               pl=dict(d=("day", "days"), h=("hour", "hours"), ha=("suitable hour", "suitable hours"), las=("it", "them"),
+                       has=("suitable hour in a row", "suitable hours in a row"), hm=("hour that was no good", "hours that were no good")),
                w_dias=["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
                elegir="Pick a real day of 2026", gana="model wins", pierde="model loses", otro="Other day",
                franjas="Rows 1 and 2: what the forecast said the day before · row 3: what actually happened at the Viru Viru station",
-               frase_r="Following the rule, you would have sprayed in {r} hour(s) that were no good; with the model, in {m}.",
+               frase_r="Following the rule, you would have sprayed in {r}; with the model, in {m}.",
                sub_r="hours it called «suitable» and the station measured they were not",
                e_regla="Fixed rule (no AI)", e_regla_s="false greens out of {d} alerts ({pct} %)",
                e_mod="Local model (AI), same alerts", e_mod_s="out of {d} alerts ({pct} %) · {menos} % fewer than the rule",
@@ -240,6 +244,12 @@ def prob_modelo(pron):
     modelos, info = m
     X = rasgos(pron).reindex(columns=info["rasgos"])
     return predecir(modelos, X), info
+
+
+def cuantas(n, que, t):
+    """'1 hora apta' / '2 horas aptas' (y en inglés), sin 'hora(s)'."""
+    uno, varios = t["pl"][que]
+    return f"{n} {uno if n == 1 else varios}"
 
 
 def color_regla(apta):
@@ -425,7 +435,7 @@ def pestana_manana():
     c_all = condiciones(pron)
     c = del_dia(c_all, manana)
     if dia_bajado != hoy:
-        st.warning(t["viejo"].format(dias=(hoy - dia_bajado).days))
+        st.warning(t["viejo"].format(dias=cuantas((hoy - dia_bajado).days, "d", t)))
     if c.empty:
         st.error(t["sin_horas"])
         return
@@ -441,10 +451,10 @@ def pestana_manana():
 
     # 1. La respuesta, arriba y grande.
     dia_txt = f"{t['manana']} · {t['w_dias'][manana.weekday()]} {manana.strftime('%d/%m')}"
-    quien = t["decide_modelo"].format(n=int(c["apta"].sum())) if p is not None else t["decide_regla"]
+    quien = t["decide_modelo"].format(n=cuantas(int(c["apta"].sum()), "ha", t)) if p is not None else t["decide_regla"]
     if v:
         que, clase = t["aplica_de"].format(a=f"{v[0].hour:02d}:00", b=f"{v[0].hour + v[1]:02d}:00"), "t-ok"
-        det = t["n_horas"].format(n=v[1])
+        det = t["n_horas"].format(n=cuantas(v[1], "has", t))
     else:
         que, clase, det = t["espera"], "t-no", t["en_pron"].format(lista=lo_que_falla(c, t))
     st.markdown(f'<div class="tarjeta {clase}"><div class="dia">{dia_txt}</div><div class="que">{que}</div>'
@@ -455,11 +465,12 @@ def pestana_manana():
     res = leer_resultados()
     menos = dato(res, r"el modelo baja los verdes falsos ([\d.]+) % \(485")
     if p is not None and decision.sum() == 0 and c["apta"].sum() > 0:
-        st.warning(t["choque"].format(n=int(c["apta"].sum()), lista=horas_txt(c["apta"]),
+        n_r = int(c["apta"].sum())
+        st.warning(t["choque"].format(n=cuantas(n_r, "ha", t), las=t["pl"]["las"][n_r != 1], lista=horas_txt(c["apta"]),
                                       pmax=round(100 * p["p_apta"].max()), umbral=coma(round(100 * info["umbral"], 1), idioma),
                                       menos=coma(menos[0], idioma) if menos else "?"))
     elif p is not None and c["apta"].sum() == 0 and decision.sum() > 0:
-        st.info(t["choque_inv"].format(n=int(decision.sum()), lista=horas_txt(decision)))
+        st.info(t["choque_inv"].format(n=cuantas(int(decision.sum()), "ha", t), lista=horas_txt(decision)))
 
     # 3. El porqué: la franja, su leyenda y la tabla hora por hora.
     st.markdown(f'<div class="rotulo">{t["franja_de"].format(dia=dia_txt)}</div>', unsafe_allow_html=True)
@@ -563,12 +574,12 @@ with tab_r:
                      f'<div class="sub">{t["sub_r"]}</div></div>')
     st.markdown(f'<div class="versus">{tarjetas}</div>', unsafe_allow_html=True)
     if falsos_modelo is not None:
-        st.markdown(f"**{t['frase_r'].format(r=falsos_regla, m=falsos_modelo)}**")
+        st.markdown(f"**{t['frase_r'].format(r=cuantas(falsos_regla, 'hm', t), m=falsos_modelo)}**")
     st.caption(t["franjas"])
     st.altair_chart(franja(filas, t), width="stretch")
     leyenda(t, gris=True)
     if sin_dato.any():
-        st.caption(t["n_sin_dato"].format(n=int(sin_dato.sum())))
+        st.caption(t["n_sin_dato"].format(n=cuantas(int(sin_dato.sum()), "h", t)))
     st.caption(t["riesgo_r"].format(total=f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ","), ha=ha, costo=costo))
 
 with tab_e:
