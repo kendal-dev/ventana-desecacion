@@ -4,6 +4,7 @@ Arrancar:  streamlit run app.py
 Anda sin internet: lee el último pronóstico guardado en datos/pronostico.json.
 """
 import csv
+import hashlib
 import json
 import re
 from datetime import datetime, timedelta
@@ -14,6 +15,8 @@ import pandas as pd
 import streamlit as st
 
 from regla import DATOS, HORA_DESDE, HORA_HASTA, cargar, condiciones, motivo
+
+VOZ = True   # Voz sin internet (Whisper small, voz.py). Con False la sección no aparece y no se carga nada.
 
 AQUI = Path(__file__).parent
 VERDE, AMARILLO, ROJO, GRIS = "#2e9e5b", "#e3b23c", "#d1495b", "#9aa0a6"
@@ -88,7 +91,24 @@ T = {
                fuentes="Fuentes y uso responsable", f_t="De dónde sale cada dato", f_r="Uso responsable de la IA",
                c_detalle="Ver clima_nasa.md completo", c_nota="",
                meses=["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
-               riesgo_r="Cada una de esas horas arriesga la pasada entera: Bs {total} ({ha} ha × Bs {costo}, supuesto de ejemplo sin fuente pública)."),
+               riesgo_r="Cada una de esas horas arriesga la pasada entera: Bs {total} ({ha} ha × Bs {costo}, supuesto de ejemplo sin fuente pública).",
+               v_titulo="🎙️ Preguntale o dictale (sin internet)", v_grabar="Grabá una pregunta o una anotación",
+               v_texto="Lo que entendí (si me equivoqué, corregilo acá; también podés escribir)",
+               v_ej="Por ejemplo: «¿A qué hora aplico mañana?», «¿Y pasado mañana?», «¿Por qué no puedo?», «¿Cuánto arriesgo?» "
+               "o «Apliqué en el lote 3 de 9 a 11, 80 hectáreas».",
+               v_tiempo="Entendido en {s} s, en esta laptop, sin internet (Whisper small)",
+               v_falla="La voz no anda en esta laptop (no cargó Whisper o no se pudo leer el audio). El resto de la pantalla "
+               "sigue igual, y la pregunta se puede escribir.",
+               v_no_entendi="No entendí una pregunta ni una anotación, y no invento respuestas. Probá con uno de los ejemplos.",
+               v_entendi="Entendí: {tipo}. La respuesta es la misma que calcula esta pantalla.",
+               v_tipo=dict(pregunta_manana="pregunta por mañana", pregunta_pasado="pregunta por pasado mañana",
+                           por_que="pregunta por qué", riesgo="pregunta cuánto arriesga", anotacion="anotación para el cuaderno",
+                           no_entendi="no entendí"),
+               v_sin_pasado="El pronóstico guardado no trae pasado mañana completo.",
+               v_revisa="Revisá y corregí: se guarda en el cuaderno solo cuando tocás «Confirmar».",
+               v_fecha="Fecha", v_desde="Desde (hora)", v_hasta="Hasta (hora)", v_nota="Nota",
+               v_confirmar="Confirmar y anotar en el cuaderno", v_ok="Anotado en cuaderno.csv · entrada: {e}.",
+               v_e={"voz": "voz", "voz corregida": "voz corregida", "texto": "texto"}),
     "en": dict(titulo="Burndown spray window", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
                ha="Hectares to spray", costo="⚠ Cost of one pass per hectare (Bs) · assumption, edit it", lote="Field",
                manana="Tomorrow", repetir="Replay a real day", medicion="Evaluation", contexto="25-year context (NASA POWER)",
@@ -158,7 +178,24 @@ T = {
                fuentes="Sources & responsible use", f_t="Where each piece of data comes from", f_r="Responsible use of AI",
                c_detalle="See the full clima_nasa.md", c_nota="In Spanish.",
                meses=["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-               riesgo_r="Each of those hours puts the whole pass at risk: Bs {total} ({ha} ha × Bs {costo}, example assumption with no public source)."),
+               riesgo_r="Each of those hours puts the whole pass at risk: Bs {total} ({ha} ha × Bs {costo}, example assumption with no public source).",
+               v_titulo="🎙️ Ask or dictate (offline)", v_grabar="Record a question or a note",
+               v_texto="What I understood (if I got it wrong, fix it here; you can also type)",
+               v_ej="For example: «What time should I spray tomorrow?», «And the day after tomorrow?», «Why can't I spray?», "
+               "«How much do I risk?» or «I sprayed field 3 from 9 to 11, 80 hectares».",
+               v_tiempo="Understood in {s} s, on this laptop, offline (Whisper small)",
+               v_falla="Voice does not work on this laptop (Whisper did not load or the audio could not be read). The rest of "
+               "the screen works the same, and the question can be typed.",
+               v_no_entendi="I did not understand a question or a note, and I do not make up answers. Try one of the examples.",
+               v_entendi="Understood as: {tipo}. The answer is the same one this screen computes.",
+               v_tipo=dict(pregunta_manana="question about tomorrow", pregunta_pasado="question about the day after tomorrow",
+                           por_que="why question", riesgo="how much is at risk", anotacion="field notebook entry",
+                           no_entendi="not understood"),
+               v_sin_pasado="The saved forecast does not have the full day after tomorrow.",
+               v_revisa="Check and fix: it is saved to the notebook only when you press «Confirm».",
+               v_fecha="Date", v_desde="From (hour)", v_hasta="To (hour)", v_nota="Note",
+               v_confirmar="Confirm and save to the notebook", v_ok="Saved to cuaderno.csv · input: {e}.",
+               v_e={"voz": "voice", "voz corregida": "corrected voice", "texto": "typed"}),
 }
 
 FUENTES = {
@@ -176,6 +213,7 @@ FUENTES = {
 | **Stull (2011)** | La fórmula del bulbo húmedo | Calcular el Delta T |
 | **Agrofy News, «Ventana de aplicación»** (consultado el 29/11/2026) | Lo que ya existe: pronóstico + umbrales fijos | Nuestra línea base: la regla fija (sin IA) |
 | **LightGBM**, pandas, numpy, Streamlit, Altair, requests | Librerías de código abierto | El modelo son tres clasificadores LightGBM chicos, uno por condición |
+| **Whisper «small»** (OpenAI, licencia MIT) con **faster-whisper** (SYSTRAN, licencia MIT) | Pasar la voz a texto en la laptop, sin internet (CPU, int8) | La sección de voz de la pestaña Mañana. Solo transcribe: no responde |
 
 *The data was obtained from NASA Langley Research Center's POWER project funded through the NASA Earth Science Division.*
 """,
@@ -193,6 +231,7 @@ FUENTES = {
 | **Stull (2011)** | The wet-bulb formula | Computing Delta T |
 | **Agrofy News, «Ventana de aplicación»** (accessed 29/11/2026) | What already exists: forecast + fixed thresholds | Our baseline: the fixed rule (no AI) |
 | **LightGBM**, pandas, numpy, Streamlit, Altair, requests | Open-source libraries | The model is three small LightGBM classifiers, one per condition |
+| **Whisper «small»** (OpenAI, MIT license) with **faster-whisper** (SYSTRAN, MIT license) | Speech to text on the laptop, offline (CPU, int8) | The voice section of the Tomorrow tab. It only transcribes: it does not answer |
 
 *The data was obtained from NASA Langley Research Center's POWER project funded through the NASA Earth Science Division.*
 """,
@@ -204,6 +243,7 @@ RESPONSABLE = {
 - **Privacidad:** corre en la máquina del usuario. El cuaderno de campo (`cuaderno.csv`) queda local. Lo único que sale a internet es el pedido del pronóstico, con las coordenadas de la estación, y solo al tocar «Actualizar pronóstico».
 - **Sesgo y límites:** una sola estación (aeropuerto, a unos 35 km de Montero); menos de tres años de datos; en enero, marzo y septiembre de 2026 el modelo dio más verdes falsos que la regla. Los umbrales son de guías argentinas (INTA) y de la etiqueta: no hallamos una guía boliviana.
 - **Alucinaciones:** no hay modelo de lenguaje en el producto (es LightGBM). El riesgo es un semáforo equivocado; por eso la pantalla muestra la tasa de error medida.
+- **Voz, sin internet:** Whisper «small» (OpenAI, MIT) con faster-whisper (SYSTRAN, MIT) corre en la laptop. El audio se procesa en memoria: no se guarda ni sale de la laptop. Whisper solo pasa la voz a texto y puede equivocarse: por eso el texto aparece en un campo que la persona corrige antes de usarlo, y el cuaderno se guarda solo al confirmar, con la columna `entrada` (voz, voz corregida o texto). No hay modelo de lenguaje: la respuesta sale del modelo de la app, con los mismos textos de la pantalla; si no entiende, lo dice y no inventa.
 - **Supervisión humana:** es apoyo a la decisión, no una orden. La etiqueta del producto manda. La persona elige «Aplico» o «Espero» y el cuaderno guarda qué sugirió el modelo, qué decidió y quién.
 - **Código hecho con ayuda de IA:** declarado en `AI_USAGE.md`.
 """,
@@ -212,6 +252,7 @@ RESPONSABLE = {
 - **Privacy:** it runs on the user's machine. The field notebook (`cuaderno.csv`) stays local. The only thing sent to the internet is the forecast request, with the station coordinates, and only when «Refresh forecast» is pressed.
 - **Bias and limits:** a single station (airport, about 35 km from Montero); less than three years of data; in January, March and September 2026 the model gave more false greens than the rule. Thresholds come from Argentine guides (INTA) and the label: we found no Bolivian guide.
 - **Hallucinations:** there is no language model in the product (it is LightGBM). The risk is a wrong traffic light; that is why the screen shows the measured error rate.
+- **Voice, offline:** Whisper «small» (OpenAI, MIT) with faster-whisper (SYSTRAN, MIT) runs on the laptop. The audio is processed in memory: it is not saved and never leaves the laptop. Whisper only turns speech into text and can get it wrong: that is why the text appears in a field the person fixes before using it, and the notebook is saved only on confirm, with the `entrada` column (voice, corrected voice or typed). There is no language model: the answer comes from the app's model, with the same texts as the screen; if it does not understand, it says so and makes nothing up.
 - **Human oversight:** decision support, not an order. The product label rules. The person picks «I spray» or «I wait» and the notebook stores what the model suggested, what was decided and by whom.
 - **Code written with AI help:** declared in `AI_USAGE.md`.
 """,
@@ -314,7 +355,7 @@ def coma(x, idioma):
 
 
 CAMPOS = ["anotado", "fecha_aplicacion", "lote", "producto", "hectareas", "costo_ha_bs", "ventana", "horas_aptas",
-          "pronostico_de", "decision_humana", "responsable"]
+          "pronostico_de", "decision_humana", "responsable", "nota", "entrada"]   # entrada: voz / voz corregida / texto; vacía = botón
 
 
 def anotar(fila):
@@ -355,6 +396,113 @@ def franja(filas, t):
             .configure_axis(labelFontSize=14, labelColor="#1f2a24", titleFontSize=14, titleColor="#1f2a24",
                             domain=False, ticks=False)
             .configure_view(stroke=None))
+
+
+@st.cache_resource(show_spinner=False)
+def modelo_voz():
+    """Whisper se carga una sola vez, y solo cuando alguien usa la voz: la app no tarda más en abrir."""
+    import voz
+    return voz.cargar_modelo()
+
+
+def tarjeta_voz(clase, dia, que, dets=(), pie=""):
+    """La respuesta por voz, grande, con las mismas clases que la tarjeta de mañana."""
+    cuerpo = "".join(f'<div class="det">{d}</div>' for d in dets if d)
+    pie = f'<div class="det" style="opacity:.8;font-size:14px;margin-top:6px">{pie}</div>' if pie else ""
+    st.markdown(f'<div class="tarjeta {clase}"><div class="dia">{dia}</div><div class="que">{que}</div>{cuerpo}{pie}</div>',
+                unsafe_allow_html=True)
+
+
+def seccion_voz(r):
+    """🎙️ Pregunta o dictado, sin internet. r: lo que la pestaña Mañana YA calculó (no se calcula nada nuevo).
+
+    Grabar -> Whisper local -> texto editable (supervisión humana) -> voz.interpretar (reglas, sin modelo de
+    lenguaje) -> la misma respuesta de la pantalla, o el cuaderno precargado que se guarda solo al confirmar.
+    """
+    import voz
+    st.markdown(f'<div class="rotulo">{t["v_titulo"]}</div>', unsafe_allow_html=True)
+    audio = st.audio_input(t["v_grabar"], key="v_audio")
+    if audio is not None:
+        datos = audio.getvalue()
+        firma = hashlib.md5(datos).hexdigest()
+        if st.session_state.get("v_firma") != firma:   # cada grabación se transcribe una sola vez
+            st.session_state["v_firma"] = firma
+            try:
+                with st.spinner("Whisper…"):
+                    texto, seg = voz.transcribir(datos, idioma, modelo=modelo_voz())
+                st.session_state.update(v_texto=texto, v_trans=texto, v_seg=seg, v_error=False)
+            except Exception:
+                st.session_state.update(v_trans=None, v_seg=None, v_error=True)
+    if st.session_state.get("v_error"):
+        st.caption(t["v_falla"])
+    texto = st.text_area(t["v_texto"], key="v_texto", height=68, placeholder=t["v_ej"])
+    trans, seg = st.session_state.get("v_trans"), st.session_state.get("v_seg")
+    if seg is not None and trans:
+        st.caption(t["v_tiempo"].format(s=coma(f"{seg:.1f}", idioma)))
+    if not texto.strip():
+        st.caption(t["v_ej"])
+        return
+    q = voz.interpretar(texto, idioma)
+    st.caption(t["v_entendi"].format(tipo=t["v_tipo"][q["tipo"]]))
+    if q["tipo"] == "pregunta_manana":
+        st.markdown(r["tarjeta"], unsafe_allow_html=True)
+    elif q["tipo"] == "pregunta_pasado":
+        if r["pasado"] is None:
+            st.info(t["v_sin_pasado"])
+        else:
+            titulo2, v2, c2, quien2 = r["pasado"]
+            if v2:
+                tarjeta_voz("t-ok", titulo2, t["aplica_de"].format(a=f"{v2[0].hour:02d}:00", b=f"{v2[0].hour + v2[1]:02d}:00"),
+                            [t["n_horas"].format(n=cuantas(v2[1], "has", t))], quien2)
+            else:
+                tarjeta_voz("t-no", titulo2, t["espera"], [t["en_pron"].format(lista=lo_que_falla(c2, t))], quien2)
+    elif q["tipo"] == "por_que":
+        tarjeta_voz(r["clase"], r["dia_txt"], r["que"],
+                    [t["en_pron"].format(lista=r["falla"]) if r["falla"] else "", r["choque"]], r["quien"])
+    elif q["tipo"] == "riesgo":
+        tarjeta_voz("t-gris", t["riesgo"], f"Bs {r['total']}", [r["riesgo_txt"]])
+        if r["confianza"]:
+            st.markdown(r["confianza"], unsafe_allow_html=True)
+    elif q["tipo"] == "no_entendi":
+        st.info(t["v_no_entendi"])
+    else:
+        # Anotación: el cuaderno precargado. Nada se guarda hasta que la persona confirma.
+        entrada = "texto" if not trans else ("voz" if texto.strip() == trans.strip() else "voz corregida")
+        h = hashlib.md5(texto.encode("utf-8")).hexdigest()[:10]   # si corrige el texto, los campos se recalculan
+        hoy = datetime.now().date()
+        with st.form(f"v_form_{h}"):
+            st.caption(t["v_revisa"])
+            c1, c2, c3 = st.columns(3)
+            dec = c1.radio(t["tu_decision"], ["aplico", "espero"], index=0 if q["decision"] == "aplico" else 1,
+                           horizontal=True, format_func=lambda x: t[x], key=f"v_dec_{h}")
+            lote_v = c2.text_input(t["lote"], value=f"{t['lote']} {q['lote']}" if q["lote"] else lote, key=f"v_lote_{h}")
+            ha_v = c3.number_input(t["ha"], 1, 5000, int(min(max(round(q["hectareas"] or ha), 1), 5000)), key=f"v_ha_{h}")
+            c4, c5, c6 = st.columns(3)
+            fecha_v = c4.date_input(t["v_fecha"], value={"hoy": hoy, "ayer": hoy - timedelta(days=1)}.get(q["dia"], r["manana"]),
+                                    format="DD/MM/YYYY", key=f"v_fecha_{h}")
+            desde_v = c5.number_input(t["v_desde"], 0, 23, q["desde"], key=f"v_desde_{h}")
+            hasta_v = c6.number_input(t["v_hasta"], 0, 23, q["hasta"], key=f"v_hasta_{h}")
+            nota_v = st.text_input(t["v_nota"], value=q["nota"] or "", key=f"v_nota_{h}")
+            confirmado = st.form_submit_button(t["v_confirmar"], type="primary")
+        if confirmado:
+            if dec == "espero":
+                ventana = "esperar"
+            elif desde_v is not None and hasta_v is not None:
+                ventana = f"{int(desde_v):02d}:00-{int(hasta_v):02d}:00"
+            else:
+                ventana = f"{int(desde_v):02d}:00" if desde_v is not None else ""
+            fila = dict(anotado=datetime.now().strftime("%Y-%m-%d %H:%M"), fecha_aplicacion=str(fecha_v), lote=lote_v,
+                        producto="glifosato (desecante de presiembra)", hectareas=ha_v, costo_ha_bs=costo, ventana=ventana,
+                        horas_aptas=r["horas_aptas"] if fecha_v == r["manana"] else "", pronostico_de=r["bajado"],
+                        decision_humana=dec, responsable=responsable.strip() or t["sin_nombre"], nota=nota_v.strip(),
+                        entrada=entrada)
+            firma_fila = tuple(str(fila[k]) for k in fila if k != "anotado")
+            if st.session_state.get("v_guardada") == firma_fila:   # un segundo toque no duplica la fila
+                st.info(t["ya_anotado"])
+            else:
+                anotar(fila)
+                st.session_state["v_guardada"] = firma_fila
+                st.success(t["v_ok"].format(e=t["v_e"][entrada]))
 
 
 def mejor_ventana(apta):
@@ -469,20 +617,23 @@ def pestana_manana():
         det = t["n_horas"].format(n=cuantas(v[1], "has", t))
     else:
         que, clase, det = t["espera"], "t-no", t["en_pron"].format(lista=lo_que_falla(c, t))
-    st.markdown(f'<div class="tarjeta {clase}"><div class="dia">{dia_txt}</div><div class="que">{que}</div>'
-                f'<div class="det">{det}</div><div class="det" style="opacity:.8;font-size:14px;margin-top:6px">{quien}</div></div>',
-                unsafe_allow_html=True)
+    tarjeta = (f'<div class="tarjeta {clase}"><div class="dia">{dia_txt}</div><div class="que">{que}</div>'
+               f'<div class="det">{det}</div><div class="det" style="opacity:.8;font-size:14px;margin-top:6px">{quien}</div></div>')
+    st.markdown(tarjeta, unsafe_allow_html=True)
 
     # 2. Cuando la regla y el modelo no coinciden, se explica con el número.
     res = leer_resultados()
     menos = dato(res, r"el modelo baja los verdes falsos ([\d.]+) % \(485")
+    choque = None
     if p is not None and decision.sum() == 0 and c["apta"].sum() > 0:
         n_r = int(c["apta"].sum())
-        st.warning(t["choque"].format(n=cuantas(n_r, "ha", t), las=t["pl"]["las"][n_r != 1], lista=horas_txt(c["apta"]),
-                                      pmax=round(100 * p["p_apta"].max()), umbral=coma(round(100 * info["umbral"], 1), idioma),
-                                      menos=coma(menos[0], idioma) if menos else "?"))
+        choque = t["choque"].format(n=cuantas(n_r, "ha", t), las=t["pl"]["las"][n_r != 1], lista=horas_txt(c["apta"]),
+                                    pmax=round(100 * p["p_apta"].max()), umbral=coma(round(100 * info["umbral"], 1), idioma),
+                                    menos=coma(menos[0], idioma) if menos else "?")
+        st.warning(choque)
     elif p is not None and c["apta"].sum() == 0 and decision.sum() > 0:
-        st.info(t["choque_inv"].format(n=cuantas(int(decision.sum()), "ha", t), lista=horas_txt(decision)))
+        choque = t["choque_inv"].format(n=cuantas(int(decision.sum()), "ha", t), lista=horas_txt(decision))
+        st.info(choque)
 
     # 3. El porqué: la franja, su leyenda y la tabla hora por hora.
     st.markdown(f'<div class="rotulo">{t["franja_de"].format(dia=dia_txt)}</div>', unsafe_allow_html=True)
@@ -505,6 +656,7 @@ def pestana_manana():
     # 4. Pasado mañana, si el pronóstico guardado lo trae completo (sirve sin internet).
     pm = manana + timedelta(days=1)
     c2 = del_dia(c_all, pm)
+    pasado = None
     if len(c2) == HORA_HASTA - HORA_DESDE + 1:
         d2 = c2["apta"]
         if prob is not None:
@@ -512,18 +664,36 @@ def pestana_manana():
         v2 = mejor_ventana(d2)
         txt2 = (t["pasado_si"].format(a=f"{v2[0].hour:02d}:00", b=f"{v2[0].hour + v2[1]:02d}:00", n=v2[1]) if v2
                 else t["pasado_no"].format(lista=t["en_pron"].format(lista=lo_que_falla(c2, t))))
-        st.markdown(f'<div class="chica"><b>{t["pasado"].format(dia=t["w_dias"][pm.weekday()] + " " + pm.strftime("%d/%m"))}</b>'
+        titulo2 = t["pasado"].format(dia=t["w_dias"][pm.weekday()] + " " + pm.strftime("%d/%m"))
+        st.markdown(f'<div class="chica"><b>{titulo2}</b>'
                     f' · {txt2}</div>', unsafe_allow_html=True)
+        quien2 = t["decide_modelo"].format(n=cuantas(int(c2["apta"].sum()), "ha", t)) if prob is not None else t["decide_regla"]
+        pasado = (titulo2, v2, c2, quien2)
 
     # 5. Cuánto confiar y cuánto está en juego (con el supuesto a la vista).
     r_pct = dato(res, r"^\| Regla fija \(sin IA\) \| \d+ \| \d+ \| ([\d.]+) %")
     m_pct = dato(res, r"^\| Modelo, umbral (0\.375)[^|]*\| \d+ \| \d+ \| ([\d.]+) %")
+    confianza = None
     if r_pct and m_pct:
         # 46 = el modelo con su umbral fijo (el de la operación real). En Medición, 45,5 % es a igual cantidad de avisos.
-        st.markdown(f'<div class="chica">{t["confianza"].format(r=round(float(r_pct[0])), m=round(float(m_pct[1])), u=coma(m_pct[0], idioma))}</div>',
-                    unsafe_allow_html=True)
-    st.caption(t["riesgo_txt"].format(total=f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ","), ha=ha, costo=costo))
+        confianza = f'<div class="chica">{t["confianza"].format(r=round(float(r_pct[0])), m=round(float(m_pct[1])), u=coma(m_pct[0], idioma))}</div>'
+        st.markdown(confianza, unsafe_allow_html=True)
+    total = f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ",")
+    riesgo_txt = t["riesgo_txt"].format(total=total, ha=ha, costo=costo)
+    st.caption(riesgo_txt)
     st.warning(t["aviso"], icon="⚠️")
+
+    # 5 bis. La voz, sin internet: pregunta lo que esta pantalla ya respondió, o dicta el cuaderno.
+    # Si algo falla (Whisper, el micrófono, el audio), un aviso chico y la pestaña sigue: nunca st.stop().
+    if VOZ:
+        try:
+            with st.container(border=True):
+                seccion_voz(dict(tarjeta=tarjeta, clase=clase, dia_txt=dia_txt, que=que, quien=quien,
+                                 falla=lo_que_falla(c, t), choque=choque, pasado=pasado, total=total,
+                                 riesgo_txt=riesgo_txt, confianza=confianza, manana=manana, bajado=bajado,
+                                 horas_aptas=int(decision.sum())))
+        except Exception:
+            st.caption(t["v_falla"])
 
     # 6. La persona decide y queda registrado.
     d_hum = st.radio(t["tu_decision"], ["aplico", "espero"], index=0 if v else 1, horizontal=True, key="d_hum",
@@ -556,9 +726,11 @@ def pestana_manana():
                 cu = cu.rename(columns=dict(anotado="saved", fecha_aplicacion="spray_date", lote="field", producto="product",
                                             hectareas="hectares", costo_ha_bs="cost_ha_bs", ventana="window",
                                             horas_aptas="suitable_hours", pronostico_de="forecast_from",
-                                            decision_humana="human_decision", responsable="responsible"))
+                                            decision_humana="human_decision", responsable="responsible",
+                                            nota="note", entrada="input"))
                 cu = cu.replace({"esperar": "wait", "aplico": "spray", "espero": "wait",
-                                 "glifosato (desecante de presiembra)": "glyphosate (pre-sowing burndown)"})
+                                 "glifosato (desecante de presiembra)": "glyphosate (pre-sowing burndown)",
+                                 "voz": "voice", "voz corregida": "corrected voice", "texto": "typed"})
             st.dataframe(cu, hide_index=True, width="stretch")
 
 with tab_m:
