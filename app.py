@@ -18,8 +18,8 @@ AQUI = Path(__file__).parent
 VERDE, AMARILLO, ROJO, GRIS = "#2e9e5b", "#e3b23c", "#d1495b", "#9aa0a6"
 
 T = {
-    "es": dict(titulo="Ventana de desecación · Norte Integrado", sub="¿A qué hora de mañana aplico el desecante, o espero?",
-               ha="Hectáreas a aplicar", costo="Costo de la pasada por hectárea (Bs)", lote="Lote",
+    "es": dict(titulo="Ventana de desecación", sub="¿A qué hora de mañana aplico el desecante, o espero?",
+               ha="Hectáreas a aplicar", costo="⚠ Costo de la pasada por hectárea (Bs) · supuesto, editalo", lote="Lote",
                manana="Mañana", repetir="Repetir un día real", medicion="Medición", contexto="Contexto de 25 años (NASA POWER)",
                mes_aptas="Horas aptas típicas en {mes} (2001-2025)", mes_txt="del día (06-18), con la misma regla",
                nino="Años de El Niño, nov-dic", nina="Años de La Niña, nov-dic", horas_dia="horas aptas por día",
@@ -35,9 +35,11 @@ T = {
                horas="horas", idioma="Idioma", hora="Hora", porque="Por qué",
                viejo="El pronóstico guardado es de hace {dias} día(s), no de hoy. Tocá «Actualizar pronóstico».",
                sin_horas="El pronóstico guardado no trae horas de mañana. Tocá «Actualizar pronóstico».",
-               sin_dato="sin dato de la estación", n_sin_dato="{n} hora(s) sin dato de la estación (en gris): no cuentan como falsos."),
-    "en": dict(titulo="Burndown spray window · Norte Integrado", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
-               ha="Hectares to spray", costo="Cost of one pass per hectare (Bs)", lote="Field",
+               sin_dato="sin dato de la estación", n_sin_dato="{n} hora(s) sin dato de la estación (en gris): no cuentan como falsos.",
+               costo_help="Supuesto de ejemplo: no hay una cifra pública para Santa Cruz. Escribí tu costo real.",
+               chip_zona="Norte Integrado, Santa Cruz", chip_offline="Funciona sin internet: modelo y datos locales"),
+    "en": dict(titulo="Burndown spray window", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
+               ha="Hectares to spray", costo="⚠ Cost of one pass per hectare (Bs) · assumption, edit it", lote="Field",
                manana="Tomorrow", repetir="Replay a real day", medicion="Evaluation", contexto="25-year context (NASA POWER)",
                mes_aptas="Typical suitable hours in {mes} (2001-2025)", mes_txt="of the day (06-18), same rule",
                nino="El Niño years, Nov-Dec", nina="La Niña years, Nov-Dec", horas_dia="suitable hours per day",
@@ -53,7 +55,9 @@ T = {
                horas="hours", idioma="Language", hora="Hour", porque="Why",
                viejo="The saved forecast is {dias} day(s) old, not from today. Press «Refresh forecast».",
                sin_horas="The saved forecast has no hours for tomorrow. Press «Refresh forecast».",
-               sin_dato="no station data", n_sin_dato="{n} hour(s) without station data (grey): not counted as false."),
+               sin_dato="no station data", n_sin_dato="{n} hour(s) without station data (grey): not counted as false.",
+               costo_help="Example assumption: there is no public figure for Santa Cruz. Type your real cost.",
+               chip_zona="Norte Integrado, Santa Cruz", chip_offline="Works offline: local model and data"),
 }
 
 
@@ -145,14 +149,52 @@ def del_dia(df, dia):
     return d[(d.index.hour >= HORA_DESDE) & (d.index.hour <= HORA_HASTA)]
 
 
+CSS = """<style>
+.block-container {max-width: 1150px; padding-top: 2.2rem;}
+footer {visibility: hidden;}
+.stTabs [data-baseweb="tab-list"] {gap: 4px; overflow-x: auto;}
+.stTabs [data-baseweb="tab"] {font-size: 16px; padding: 10px 14px; white-space: nowrap;}
+.cab {display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px;
+      border-bottom: 1px solid #d9e3dc; padding-bottom: 12px; margin-bottom: 6px;}
+.cab h1 {font-size: 1.9rem; margin: 0; padding: 0; line-height: 1.15; color: #1f2a24;}
+.cab .pre {font-size: 1.05rem; color: #55615a; margin-top: 4px;}
+.chips {display: flex; flex-wrap: wrap; gap: 6px;}
+.chip {font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #eaf2ec; color: #24543a;
+       border: 1px solid #cfe1d5; white-space: nowrap;}
+.chip.off {background: #fff6e0; color: #6b4e00; border-color: #f0dca4;}
+.tarjeta {border-radius: 14px; padding: 20px 24px; color: #fff; margin: 6px 0 12px 0;}
+.tarjeta .dia {font-size: 15px; opacity: .92; text-transform: uppercase; letter-spacing: .04em;}
+.tarjeta .que {font-size: 38px; font-weight: 700; line-height: 1.15; margin: 4px 0;}
+.tarjeta .det {font-size: 16px; opacity: .95;}
+.t-ok {background: #2e9e5b;} .t-no {background: #b8394a;} .t-gris {background: #5f6b64;}
+.chica {border-radius: 12px; padding: 12px 16px; background: #fff; border: 1px solid #d9e3dc; margin: 4px 0 10px 0;}
+.chica b {font-size: 17px;}
+.leyenda {display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; color: #3a463f; margin: -6px 0 6px 0;}
+.leyenda span {display: inline-flex; align-items: center; gap: 6px;}
+.leyenda i {width: 14px; height: 14px; border-radius: 3px; display: inline-block;}
+.versus {display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0;}
+.versus > div {flex: 1 1 240px; border-radius: 14px; padding: 16px 20px; border: 1px solid #d9e3dc; background: #fff;}
+.versus .n {font-size: 48px; font-weight: 700; line-height: 1.05;}
+.versus .gana {border: 2px solid #2e9e5b; background: #f0f8f2;} .versus .gana .n {color: #2e9e5b;}
+.versus .pierde {border: 2px solid #d1495b; background: #fdf1f2;} .versus .pierde .n {color: #b8394a;}
+.versus .lbl {font-size: 15px; font-weight: 600;} .versus .sub {font-size: 13px; color: #55615a;}
+div[data-testid="stAlert"]:has(.inversion) {border-left: 5px solid #e3b23c;}
+</style>"""
+
 st.set_page_config(page_title="Ventana de desecación", page_icon="🌱", layout="wide")
-idioma = st.sidebar.radio("Idioma / Language", ["es", "en"], horizontal=True)
+st.markdown(CSS, unsafe_allow_html=True)
+idioma = st.sidebar.radio("Idioma / Language", ["es", "en"], horizontal=True,
+                          format_func={"es": "Español", "en": "English"}.get)
 t = T[idioma]
 ha = st.sidebar.number_input(t["ha"], 1, 5000, 80)
-costo = st.sidebar.number_input(t["costo"], 0, 5000, 150, help="Lo escribe el usuario: no hay una cifra pública para Santa Cruz.")
+costo = st.sidebar.number_input(t["costo"], 0, 5000, 150, help=t["costo_help"])
 lote = st.sidebar.text_input(t["lote"], "Lote 1")
-st.title(t["titulo"])
-st.caption(t["sub"])
+_, bajado_cab = leer_pronostico()
+st.markdown(
+    f'<div class="cab"><div><h1>{t["titulo"]}</h1><div class="pre">{t["sub"]}</div></div>'
+    f'<div class="chips"><span class="chip">{t["chip_zona"]}</span>'
+    f'<span class="chip">{t["bajado"]}: {bajado_cab}</span>'
+    f'<span class="chip off">{t["chip_offline"]}</span></div></div>', unsafe_allow_html=True)
 tab_m, tab_r, tab_e, tab_c = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"]])
 
 with tab_m:

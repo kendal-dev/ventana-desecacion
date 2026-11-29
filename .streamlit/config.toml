@@ -1,0 +1,14 @@
+# Tema de la pantalla. Todo local: fuente del sistema, sin Google Fonts ni CDN (anda sin internet).
+[theme]
+base = "light"
+primaryColor = "#2e9e5b"          # el verde de «apta»
+backgroundColor = "#f7f8f5"
+secondaryBackgroundColor = "#eaf2ec"
+textColor = "#1f2a24"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false          # no llama a la red para estadísticas
+
+[client]
+toolbarMode = "minimal"           # sin el menú de desarrollador ni «Deploy»
