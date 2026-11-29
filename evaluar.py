@@ -205,8 +205,13 @@ def main():
             L.append(f"| {n} | {dia.strftime('%d/%m/%Y')} | sin datos | | | | |")
     L += ["", "El caso 2 (26/11/2025) cae en el período de entrenamiento: no se mide.", ""]
     # días para mostrar en la demo: donde más gana el modelo y donde más pierde (se muestran los dos)
-    dif = (por_dia["falso_regla"] - por_dia["falso_modelo"]).sort_values()
-    gana, pierde = [str(x.date()) for x in dif.index[-3:][::-1]], [str(x.date()) for x in dif.index[:2]]
+    # En un empate va primero el día con más verdes falsos de la regla y, si siguen iguales (12/06 y 15/06, los dos
+    # 9 contra 2), la fecha más nueva. Así sale igual en Windows y en Linux:
+    # sort_values() sin desempate daba un orden distinto en cada sistema y la prueba fallaba en GitHub Actions.
+    dif = (por_dia["falso_regla"] - por_dia["falso_modelo"]).rename("dif").to_frame()
+    dif["regla"], dif["fecha"] = por_dia["falso_regla"], dif.index
+    gana = [str(x.date()) for x in dif.sort_values(["dif", "regla", "fecha"], ascending=[False, False, False]).index[:3]]
+    pierde = [str(x.date()) for x in dif.sort_values(["dif", "regla", "fecha"], ascending=[True, False, False]).index[:2]]
     import json
     json.dump({"gana": gana, "pierde": pierde}, open(AQUI / "datos" / "demo.json", "w"))
     L += ["## 5. Días para la demo", "",
