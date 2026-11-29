@@ -382,7 +382,7 @@ footer {visibility: hidden;}
 .cab h1 {font-size: 1.9rem; margin: 0; padding: 0; line-height: 1.15; color: #1f2a24;}
 .cab .pre {font-size: 1.05rem; color: #55615a; margin-top: 4px;}
 .chips {display: flex; flex-wrap: wrap; gap: 6px;}
-.chip {font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #eaf2ec; color: #24543a;
+.chip {font-size: 14px; padding: 4px 10px; border-radius: 999px; background: #eaf2ec; color: #24543a;
        border: 1px solid #cfe1d5; white-space: nowrap;}
 .chip.off {background: #fff6e0; color: #6b4e00; border-color: #f0dca4;}
 .tarjeta {border-radius: 14px; padding: 20px 24px; color: #fff; margin: 6px 0 12px 0;}
@@ -393,7 +393,7 @@ footer {visibility: hidden;}
 .chica {border-radius: 12px; padding: 12px 16px; background: #fff; border: 1px solid #d9e3dc; margin: 4px 0 10px 0;}
 .chica b {font-size: 17px;}
 .rotulo {font-size: 17px; font-weight: 700; color: #1f2a24; margin: 14px 0 -4px 0;}
-.leyenda {display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; color: #3a463f; margin: -6px 0 6px 0;}
+.leyenda {display: flex; flex-wrap: wrap; gap: 14px; font-size: 15px; color: #3a463f; margin: -6px 0 6px 0;}
 .leyenda span {display: inline-flex; align-items: center; gap: 6px;}
 .leyenda i {width: 14px; height: 14px; border-radius: 3px; display: inline-block;}
 .versus {display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0;}
@@ -402,10 +402,12 @@ footer {visibility: hidden;}
 .versus .gana {border: 2px solid #2e9e5b; background: #f0f8f2;} .versus .gana .n {color: #2e9e5b;}
 .versus .pierde {border: 2px solid #d1495b; background: #fdf1f2;} .versus .pierde .n {color: #b8394a;}
 .versus.medida > div {flex: 1 1 200px;} .versus.medida .n {font-size: 34px; white-space: nowrap;}
-.versus .lbl {font-size: 15px; font-weight: 600;} .versus .sub {font-size: 13px; color: #55615a;}
+.versus .lbl {font-size: 15px; font-weight: 600;} .versus .sub {font-size: 14.5px; color: #45514a;}
+/* Celular: el título no queda debajo del botón de la barra lateral. */
+@media (max-width: 640px) {.block-container {padding-top: 3.6rem;} .tarjeta .que {font-size: 30px;} .cab h1 {font-size: 1.6rem;}}
 </style>"""
 
-st.set_page_config(page_title="Ventana de desecación", page_icon="🌱", layout="wide")
+st.set_page_config(page_title="Ventana de desecación · Burndown window", page_icon="🌱", layout="wide")
 st.markdown(CSS, unsafe_allow_html=True)
 idioma = st.sidebar.radio("Idioma / Language", ["es", "en"], horizontal=True, key="idioma",
                           format_func={"es": "Español", "en": "English"}.get)
