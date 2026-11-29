@@ -153,7 +153,13 @@ def prueba_app():
                 md = " ".join(m.value for m in at.markdown)
                 n = f"{archivo} · {idioma}"
                 chequear(not at.exception, f"{n}: arranca sin errores")
-                chequear('data-falsos="regla">9<' in md and 'data-falsos="modelo">2<' in md, f"{n}: Repetir 15/06 = 9 contra 2")
+                chequear(len(at.tabs) == 0 and "data-falsos" not in md, f"{n}: pantalla del productor, sin pestañas ni evidencia")
+                at.toggle(key="jurado").set_value(True).run()
+                md_j = " ".join(m.value for m in at.markdown)
+                chequear('data-falsos="regla">9<' in md_j and 'data-falsos="modelo">2<' in md_j and not at.exception,
+                         f"{n}: con el interruptor del jurado, Repetir 15/06 = 9 contra 2")
+                at.toggle(key="jurado").set_value(False).run()
+                md = " ".join(m.value for m in at.markdown)
                 chequear(("🎙️" in md) == con_voz, f"{n}: sección de voz {'visible' if con_voz else 'apagada'}")
                 chequear("faster_whisper" not in sys.modules, f"{n}: no carga Whisper al abrir")
                 if not con_voz:
