@@ -213,6 +213,7 @@ FUENTES = {
 | **Stull (2011)** | La fórmula del bulbo húmedo | Calcular el Delta T |
 | **Agrofy News, «Ventana de aplicación»** (consultado el 29/11/2026) | Lo que ya existe: pronóstico + umbrales fijos | Nuestra línea base: la regla fija (sin IA) |
 | **LightGBM**, pandas, numpy, Streamlit, Altair, requests | Librerías de código abierto | El modelo son tres clasificadores LightGBM chicos, uno por condición |
+| **Whisper «small»** (OpenAI, licencia MIT) con **faster-whisper** (SYSTRAN, licencia MIT) | Pasar la voz a texto en la laptop, sin internet (CPU, int8) | La sección de voz de la pestaña Mañana. Solo transcribe: no responde |
 
 *The data was obtained from NASA Langley Research Center's POWER project funded through the NASA Earth Science Division.*
 """,
@@ -230,6 +231,7 @@ FUENTES = {
 | **Stull (2011)** | The wet-bulb formula | Computing Delta T |
 | **Agrofy News, «Ventana de aplicación»** (accessed 29/11/2026) | What already exists: forecast + fixed thresholds | Our baseline: the fixed rule (no AI) |
 | **LightGBM**, pandas, numpy, Streamlit, Altair, requests | Open-source libraries | The model is three small LightGBM classifiers, one per condition |
+| **Whisper «small»** (OpenAI, MIT license) with **faster-whisper** (SYSTRAN, MIT license) | Speech to text on the laptop, offline (CPU, int8) | The voice section of the Tomorrow tab. It only transcribes: it does not answer |
 
 *The data was obtained from NASA Langley Research Center's POWER project funded through the NASA Earth Science Division.*
 """,
@@ -241,6 +243,7 @@ RESPONSABLE = {
 - **Privacidad:** corre en la máquina del usuario. El cuaderno de campo (`cuaderno.csv`) queda local. Lo único que sale a internet es el pedido del pronóstico, con las coordenadas de la estación, y solo al tocar «Actualizar pronóstico».
 - **Sesgo y límites:** una sola estación (aeropuerto, a unos 35 km de Montero); menos de tres años de datos; en enero, marzo y septiembre de 2026 el modelo dio más verdes falsos que la regla. Los umbrales son de guías argentinas (INTA) y de la etiqueta: no hallamos una guía boliviana.
 - **Alucinaciones:** no hay modelo de lenguaje en el producto (es LightGBM). El riesgo es un semáforo equivocado; por eso la pantalla muestra la tasa de error medida.
+- **Voz, sin internet:** Whisper «small» (OpenAI, MIT) con faster-whisper (SYSTRAN, MIT) corre en la laptop. El audio se procesa en memoria: no se guarda ni sale de la laptop. Whisper solo pasa la voz a texto y puede equivocarse: por eso el texto aparece en un campo que la persona corrige antes de usarlo, y el cuaderno se guarda solo al confirmar, con la columna `entrada` (voz, voz corregida o texto). No hay modelo de lenguaje: la respuesta sale del modelo de la app, con los mismos textos de la pantalla; si no entiende, lo dice y no inventa.
 - **Supervisión humana:** es apoyo a la decisión, no una orden. La etiqueta del producto manda. La persona elige «Aplico» o «Espero» y el cuaderno guarda qué sugirió el modelo, qué decidió y quién.
 - **Código hecho con ayuda de IA:** declarado en `AI_USAGE.md`.
 """,
@@ -249,6 +252,7 @@ RESPONSABLE = {
 - **Privacy:** it runs on the user's machine. The field notebook (`cuaderno.csv`) stays local. The only thing sent to the internet is the forecast request, with the station coordinates, and only when «Refresh forecast» is pressed.
 - **Bias and limits:** a single station (airport, about 35 km from Montero); less than three years of data; in January, March and September 2026 the model gave more false greens than the rule. Thresholds come from Argentine guides (INTA) and the label: we found no Bolivian guide.
 - **Hallucinations:** there is no language model in the product (it is LightGBM). The risk is a wrong traffic light; that is why the screen shows the measured error rate.
+- **Voice, offline:** Whisper «small» (OpenAI, MIT) with faster-whisper (SYSTRAN, MIT) runs on the laptop. The audio is processed in memory: it is not saved and never leaves the laptop. Whisper only turns speech into text and can get it wrong: that is why the text appears in a field the person fixes before using it, and the notebook is saved only on confirm, with the `entrada` column (voice, corrected voice or typed). There is no language model: the answer comes from the app's model, with the same texts as the screen; if it does not understand, it says so and makes nothing up.
 - **Human oversight:** decision support, not an order. The product label rules. The person picks «I spray» or «I wait» and the notebook stores what the model suggested, what was decided and by whom.
 - **Code written with AI help:** declared in `AI_USAGE.md`.
 """,
