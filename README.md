@@ -46,6 +46,19 @@ Medido en 332 días y 4.278 horas de trabajo de 2026 que el modelo nunca vio.
 - Por condición: "6 h sin lluvia" acierta 85,5 % contra 68,4 % de la regla; viento 82,2 % contra 76,5 %.
 - **Dónde pierde:** en enero, marzo y septiembre de 2026 dio más verdes falsos que la regla. Está en la tabla.
 
+## Contexto de 25 años: NASA POWER y El Niño (ver `clima_nasa.md`)
+
+- En noviembre-diciembre de 2001-2025, con la misma regla: **2,8 horas aptas por día en años de La Niña,
+  2,5 en neutros, 2,1 en años de El Niño** (2,3 moderado, 1,4 en los dos Niño fuertes, 2015 y 2023).
+  La diferencia viene del **viento**: correlación ONI-viento r = 0,69.
+- Es un **indicio, no una prueba**: pocos años por fase, Mann-Whitney p = 0,079.
+- Noviembre es el peor mes del año (18,8 % de horas aptas) y julio el mejor (34,9 %).
+- Hoy: ONI ASO 2026 = +2,46 (NOAA CPC). Si el patrón se repite, esta campaña tiene menos horas buenas.
+- **POWER no sirve para decidir la hora:** contra la estación sopla 4,0 km/h menos, y de cada 10 horas que
+  marca aptas solo 3,8 lo son. Sirve para comparar años y meses: es reanálisis MERRA-2, una celda de ~55 × 65 km.
+- *The data was obtained from NASA Langley Research Center's POWER project funded through the NASA Earth
+  Science Division.* API Hourly v2.10.5, consultada el 2026/11/29.
+
 ## Cómo funciona
 
 1. `bajar_datos.py` baja tres cosas:
@@ -66,6 +79,7 @@ Medido en 332 días y 4.278 horas de trabajo de 2026 que el modelo nunca vio.
 python bajar_datos.py      # datos (ya están en datos/)
 python modelo.py           # entrena
 python evaluar.py          # mide
+python clima_nasa.py       # contexto de 25 años (NASA POWER + El Niño)
 streamlit run app.py       # pantalla
 ```
 
