@@ -3,3 +3,4 @@ __pycache__/
 .venv/
 cuaderno.csv
 .streamlit/secrets.toml
+.celular/

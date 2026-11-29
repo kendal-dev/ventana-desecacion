@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6b43">
+<title>Ventana · celular</title>
+<style>
+:root{--verde:#2e9e5b;--osc:#1f6b43;--rojo:#b8394a;--gris:#5f6b64;--fondo:#f3f8f4;--borde:#d9e3dc;--txt:#1f2a24}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fondo);color:var(--txt);
+     min-height:100vh;padding-bottom:40px}
+header{background:linear-gradient(135deg,#1f6b43,#2e9e5b);color:#fff;padding:18px 18px 22px;border-radius:0 0 22px 22px}
+header h1{margin:0;font-size:22px} header p{margin:4px 0 0;opacity:.9;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{font-size:12.5px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35)}
+main{padding:16px;max-width:520px;margin:0 auto}
+.caja{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:16px;margin:12px 0}
+label{font-size:14px;font-weight:600;display:block;margin:8px 0 4px}
+input,textarea,select{width:100%;font-size:17px;padding:10px 12px;border:1px solid var(--borde);border-radius:10px;font-family:inherit}
+textarea{min-height:64px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:17px;font-weight:700;color:#fff;
+     background:var(--verde);margin-top:10px}
+.btn.sec{background:#fff;color:var(--osc);border:2px solid var(--verde)}
+.mic{width:150px;height:150px;border-radius:50%;border:0;margin:8px auto 4px;display:flex;align-items:center;justify-content:center;
+     background:var(--verde);color:#fff;font-size:58px;box-shadow:0 8px 24px rgba(46,158,91,.35);transition:transform .15s}
+.mic:active{transform:scale(.96)}
+.mic.rec{background:var(--rojo);animation:latido 1.1s infinite}
+@keyframes latido{0%{box-shadow:0 0 0 0 rgba(184,57,74,.55)}100%{box-shadow:0 0 0 26px rgba(184,57,74,0)}}
+.estado{text-align:center;font-size:15px;color:#45514a;min-height:22px}
+.tarjeta{border-radius:16px;padding:18px 20px;color:#fff;margin:12px 0;animation:entra .35s ease-out}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.tarjeta .dia{font-size:13px;opacity:.92;text-transform:uppercase;letter-spacing:.04em}
+.tarjeta .que{font-size:30px;font-weight:800;line-height:1.15;margin:4px 0 6px}
+.tarjeta .det{font-size:15px;opacity:.95;margin-top:4px}
+.t-ok{background:var(--verde)} .t-no{background:var(--rojo)} .t-gris{background:var(--gris)}
+.fila{display:flex;gap:10px} .fila>div{flex:1}
+.ok{background:#eaf6ee;border:1px solid #bfe0c9;color:#1f6b43;border-radius:12px;padding:12px;font-weight:600;margin:10px 0}
+.err{background:#fdf1f2;border:1px solid #f0c3c9;color:#8a2433;border-radius:12px;padding:12px;margin:10px 0}
+.chico{font-size:13px;color:#5a665f}
+.oculto{display:none}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #cfe1d5;border-top-color:var(--verde);border-radius:50%;
+      animation:gira .8s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes gira{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌱 Ventana de desecación</h1>
+  <p>Preguntale o dictale desde el lote. Lo procesa la laptop.</p>
+  <div class="chips"><span class="chip">📴 sin internet</span><span class="chip">💻 Whisper en la laptop</span><span class="chip" id="chipSeg">🎙️ listo</span></div>
+</header>
+<main>
+  <div class="caja" id="paso1">
+    <label for="k">Código que muestra la laptop</label>
+    <input id="k" inputmode="numeric" maxlength="4" placeholder="4 cifras">
+    <button class="btn" id="entrar">Entrar</button>
+    <div class="err oculto" id="errK"></div>
+  </div>
+
+  <div id="paso2" class="oculto">
+    <div class="caja" style="text-align:center">
+      <div class="fila" style="margin-bottom:6px">
+        <div><select id="idioma"><option value="es">Español</option><option value="en">English</option></select></div>
+      </div>
+      <button class="mic" id="mic" aria-label="Grabar">🎙️</button>
+      <input type="file" id="archivo" accept="audio/*" capture class="oculto">
+      <div class="estado" id="estado">Tocá y hablá. Tocá otra vez para mandar.</div>
+      <div class="chico" id="modo"></div>
+    </div>
+
+    <div class="caja oculto" id="cajaTexto">
+      <label for="texto">Lo que entendió la laptop (se puede corregir)</label>
+      <textarea id="texto"></textarea>
+      <button class="btn sec" id="reenviar">Preguntar con este texto</button>
+    </div>
+
+    <div id="respuesta"></div>
+
+    <div class="caja oculto" id="cajaNota">
+      <b>📒 Revisá antes de anotar</b>
+      <div class="fila">
+        <div><label>Decisión</label><select id="n_dec"><option value="aplico">Apliqué</option><option value="espero">Esperé</option></select></div>
+        <div><label>Lote</label><input id="n_lote"></div>
+      </div>
+      <div class="fila">
+        <div><label>Hectáreas</label><input id="n_ha" inputmode="decimal"></div>
+        <div><label>Horario</label><input id="n_ventana" placeholder="07:00-10:00"></div>
+      </div>
+      <div class="fila">
+        <div><label>Fecha</label><input id="n_fecha" type="date"></div>
+        <div><label>Responsable</label><input id="n_resp" placeholder="tu nombre"></div>
+      </div>
+      <label>Nota</label><input id="n_nota">
+      <button class="btn" id="anotar">Confirmar y anotar en la laptop</button>
+      <div class="chico">Nada se guarda hasta que confirmás.</div>
+    </div>
+    <div class="ok oculto" id="anotado"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let K = localStorage.getItem("ventana_k") || "", ultima = null, grabador = null, trozos = [], mime = "";
+$("k").value = K;
+$("idioma").value = localStorage.getItem("ventana_idioma") || "es";
+$("idioma").onchange = () => localStorage.setItem("ventana_idioma", $("idioma").value);
+const puedeGrabar = window.isSecureContext && navigator.mediaDevices && window.MediaRecorder;
+$("modo").textContent = puedeGrabar ? "Graba desde esta página." :
+  "Esta dirección no deja grabar desde la página: se abre la grabadora del teléfono.";
+
+async function post(url, cuerpo, tipo) {
+  const r = await fetch(url, {method: "POST", body: cuerpo, headers: {"Content-Type": tipo || "application/json"}});
+  if (r.status === 403) throw new Error("Código incorrecto");
+  if (!r.ok) throw new Error("La laptop respondió " + r.status);
+  return r.json();
+}
+$("entrar").onclick = async () => {
+  K = $("k").value.trim();
+  try { await post("/api/entrar", JSON.stringify({k: K})); localStorage.setItem("ventana_k", K);
+        $("paso1").classList.add("oculto"); $("paso2").classList.remove("oculto"); }
+  catch (e) { $("errK").textContent = e.message; $("errK").classList.remove("oculto"); }
+};
+if (K) $("entrar").click();
+
+function esperando(txt) { $("estado").innerHTML = '<span class="spin"></span>' + txt; }
+async function mandarAudio(blob) {
+  esperando("La laptop está escuchando…");
+  limpiar();
+  try {
+    const j = await post(`/api/voz?k=${K}&idioma=${$("idioma").value}`, blob, blob.type || "application/octet-stream");
+    if (j.error) { $("estado").textContent = j.error; $("cajaTexto").classList.remove("oculto"); return; }
+    $("chipSeg").textContent = `🎙️ entendió en ${String(j.seg).replace(".", ",")} s`;
+    mostrar(j);
+  } catch (e) { $("estado").textContent = "No llegó a la laptop: " + e.message; }
+}
+$("mic").onclick = async () => {
+  if (!puedeGrabar) { $("archivo").click(); return; }
+  if (grabador && grabador.state === "recording") { grabador.stop(); return; }
+  try {
+    const flujo = await navigator.mediaDevices.getUserMedia({audio: true});
+    mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+    grabador = new MediaRecorder(flujo, mime ? {mimeType: mime} : {});
+    trozos = [];
+    grabador.ondataavailable = e => e.data.size && trozos.push(e.data);
+    grabador.onstop = () => { flujo.getTracks().forEach(t => t.stop()); $("mic").classList.remove("rec"); $("mic").textContent = "🎙️";
+                              mandarAudio(new Blob(trozos, {type: grabador.mimeType || mime})); };
+    grabador.start();
+    $("mic").classList.add("rec"); $("mic").textContent = "⏹"; $("estado").textContent = "Grabando… tocá para mandar";
+  } catch (e) { $("estado").textContent = "El celular no dio el micrófono: " + e.message; }
+};
+$("archivo").onchange = () => { const f = $("archivo").files[0]; if (f) mandarAudio(f); $("archivo").value = ""; };
+$("reenviar").onclick = async () => {
+  esperando("Pensando…"); limpiar();
+  try { mostrar(await post("/api/texto", JSON.stringify({k: K, texto: $("texto").value, idioma: $("idioma").value}))); }
+  catch (e) { $("estado").textContent = e.message; }
+};
+function limpiar() { $("respuesta").innerHTML = ""; $("cajaNota").classList.add("oculto"); $("anotado").classList.add("oculto"); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function mostrar(j) {
+  $("estado").textContent = "Tocá y hablá. Tocá otra vez para mandar.";
+  $("cajaTexto").classList.remove("oculto");
+  $("texto").value = j.texto || "";
+  ultima = j;
+  if (j.tarjeta) {
+    const t = j.tarjeta;
+    $("respuesta").innerHTML = `<div class="tarjeta ${t.clase}"><div class="dia">${esc(t.dia)}</div><div class="que">${esc(t.que)}</div>` +
+      (t.dets || []).map(d => `<div class="det">${esc(d)}</div>`).join("") + "</div>";
+    if (navigator.vibrate) navigator.vibrate(t.clase === "t-ok" ? [60] : [60, 80, 60]);
+  }
+  if (j.anotacion) {
+    const a = j.anotacion;
+    $("n_dec").value = a.decision_humana; $("n_lote").value = a.lote; $("n_ha").value = a.hectareas;
+    $("n_ventana").value = a.ventana; $("n_fecha").value = a.fecha_aplicacion; $("n_nota").value = a.nota;
+    $("n_resp").value = localStorage.getItem("ventana_resp") || "";
+    $("cajaNota").classList.remove("oculto");
+  }
+}
+$("anotar").onclick = async () => {
+  const a = Object.assign({}, ultima.anotacion, {decision_humana: $("n_dec").value, lote: $("n_lote").value,
+    hectareas: $("n_ha").value, ventana: $("n_dec").value === "espero" ? "esperar" : $("n_ventana").value,
+    fecha_aplicacion: $("n_fecha").value, nota: $("n_nota").value});
+  localStorage.setItem("ventana_resp", $("n_resp").value);
+  const corregido = ($("texto").value || "").trim() !== (ultima.texto || "").trim();
+  try {
+    await post("/api/anotar", JSON.stringify({k: K, anotacion: a, responsable: $("n_resp").value,
+      entrada: corregido ? "voz corregida (celular)" : "voz (celular)"}));
+    $("cajaNota").classList.add("oculto");
+    $("anotado").textContent = "✅ Anotado en el cuaderno de la laptop.";
+    $("anotado").classList.remove("oculto");
+    if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
+  } catch (e) { $("anotado").textContent = "No se pudo anotar: " + e.message; $("anotado").classList.remove("oculto"); }
+};
+</script>
+</body>
+</html>
