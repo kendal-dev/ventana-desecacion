@@ -14,6 +14,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+import diseno
 from regla import DATOS, HORA_DESDE, HORA_HASTA, cargar, condiciones, motivo
 
 VOZ = True   # Voz sin internet (Whisper small, voz.py). Con False la sección no aparece y no se carga nada.
@@ -561,6 +562,7 @@ footer {visibility: hidden;}
 
 st.set_page_config(page_title="Ventana de desecación · Burndown window", page_icon="🌱", layout="wide")
 st.markdown(CSS, unsafe_allow_html=True)
+st.markdown(diseno.CSS, unsafe_allow_html=True)
 idioma = st.sidebar.radio("Idioma / Language", ["es", "en"], horizontal=True, key="idioma",
                           format_func={"es": "Español", "en": "English"}.get)
 t = T[idioma]
@@ -582,11 +584,10 @@ if st.sidebar.button(t["actualizar"]):
 jurado = st.sidebar.toggle({"es": "Ver cómo lo medimos (jurado)", "en": "See how we measured it (jury)"}[idioma],
                            key="jurado")
 _, bajado_cab = leer_pronostico()
-st.markdown(
-    f'<div class="cab"><div><h1>{t["titulo"]}</h1><div class="pre">{t["sub"]}</div></div>'
-    f'<div class="chips"><span class="chip">{t["chip_zona"]}</span>'
-    f'<span class="chip">{t["bajado"]}: {bajado_cab}</span>'
-    f'<span class="chip off">{t["chip_offline"]}</span></div></div>', unsafe_allow_html=True)
+st.markdown(diseno.cabecera(
+    t["titulo"], t["sub"],
+    f'<span class="chip">📍 {t["chip_zona"]}</span><span class="chip">🛰️ {t["bajado"]}: {bajado_cab}</span>'
+    f'<span class="chip off">📴 {t["chip_offline"]}</span>'), unsafe_allow_html=True)
 if jurado:
     tab_m, tab_r, tab_e, tab_c, tab_f = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"], t["fuentes"]])
 else:
@@ -631,6 +632,18 @@ def pestana_manana():
                f'<div class="det">{det}</div>{quien_html}</div>')
     st.markdown(tarjeta, unsafe_allow_html=True)
 
+    # 1 bis. Lo mismo, para verlo de un golpe: el reloj del día, los números y el clima hora por hora.
+    # Solo dibuja (diseno.py): los colores salen de la misma decisión de arriba.
+    colores = color_modelo(p, info) if p is not None else color_regla(c["apta"])
+    clases = colores.map({VERDE: "ok", AMARILLO: "duda", ROJO: "no"}).fillna("no")
+    textos_h = texto_modelo(p, t) if p is not None else c.apply(motivo_txt, axis=1, t=t)
+    pron_dia = del_dia(pron, manana)
+    total = f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ",")
+    st.markdown(diseno.panel_doble(diseno.reloj(colores, v, idioma, textos_h),
+                                   diseno.kpis(c, int(decision.sum()), pron_dia, total, ha, costo, idioma)),
+                unsafe_allow_html=True)
+    st.markdown(diseno.tira_clima(c, pron_dia, clases, idioma), unsafe_allow_html=True)
+
     # 2. Cuando la regla y el modelo no coinciden, se explica con el número.
     res = leer_resultados()
     menos = dato(res, r"el modelo baja los verdes falsos ([\d.]+) % \(485")
@@ -646,8 +659,9 @@ def pestana_manana():
         st.info(choque)
 
     # 3. El porqué: la franja, su leyenda y la tabla hora por hora.
-    st.markdown(f'<div class="rotulo">{t["franja_de"].format(dia=dia_txt)}</div>', unsafe_allow_html=True)
-    st.altair_chart(franja(filas, t), width="stretch")
+    if jurado:   # el productor ya tiene el reloj; la franja con la regla al lado es para el jurado
+        st.markdown(f'<div class="rotulo">{t["franja_de"].format(dia=dia_txt)}</div>', unsafe_allow_html=True)
+        st.altair_chart(franja(filas, t), width="stretch")
     leyenda(t)
     with st.expander(t["hxh"]):
         # Un decimal siempre, con coma en español (como el resto de la pantalla).
@@ -688,7 +702,10 @@ def pestana_manana():
         # 46 = el modelo con su umbral fijo (el de la operación real). En Medición, 45,5 % es a igual cantidad de avisos.
         confianza = f'<div class="chica">{t["confianza"].format(r=round(float(r_pct[0])), m=round(float(m_pct[1])), u=coma(m_pct[0], idioma))}</div>'
         st.markdown(confianza, unsafe_allow_html=True)
-    total = f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ",")
+    # 4 bis. El contexto de 25 años de NASA POWER, dibujado (lo escribe clima_nasa.py; acá solo se lee).
+    cm = AQUI / "clima_nasa.md"
+    if cm.exists():
+        st.markdown(diseno.nasa(cm.read_text(encoding="utf-8"), manana.month - 1, idioma, t["limite"]), unsafe_allow_html=True)
     riesgo_txt = t["riesgo_txt"].format(total=total, ha=ha, costo=costo)
     st.caption(riesgo_txt)
     st.warning(t["aviso"], icon="⚠️")
