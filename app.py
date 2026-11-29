@@ -59,8 +59,8 @@ T = {
                tooltip="Tocá o pasá el mouse por una hora para ver el porqué.",
                riesgo_txt="Si aplica en una hora roja arriesga la pasada: Bs {total} ({ha} ha × Bs {costo}). "
                "Bs {costo}/ha es un supuesto de ejemplo, sin fuente pública: cambialo en la barra lateral.",
-               confianza="¿Cuánto confiar en el verde? En 2026, de cada 100 horas que la regla fija marcó aptas, {r} no lo eran; "
-               "con el modelo, {m} (resultados.md §1).",
+               confianza="<b>¿Cuánto confiar en el verde?</b> En 2026, de cada 100 horas que la regla fija marcó aptas, {r} no lo eran; "
+               "con el modelo, {m} (con su umbral fijo de {u}, el que usa esta pantalla · resultados.md §1).",
                hxh="Hora por hora: por qué", c_lluvia="Lluvia próximas 6 h (mm)", c_viento="Viento a 2 m (km/h)",
                c_dt_help="Diferencia entre la temperatura del aire y la del bulbo húmedo. Menos de 2: la gota no se seca y escurre. "
                "Más de 10: la gota se evapora antes de llegar a la maleza (INTA Oliveros).",
@@ -127,8 +127,8 @@ T = {
                tooltip="Tap or hover an hour to see why.",
                riesgo_txt="Spraying in a red hour puts the pass at risk: Bs {total} ({ha} ha × Bs {costo}). "
                "Bs {costo}/ha is an example assumption with no public source: set your own cost in the sidebar.",
-               confianza="How much to trust a green? In 2026, out of every 100 hours the fixed rule marked suitable, {r} were not; "
-               "with the model, {m} (resultados.md §1).",
+               confianza="<b>How much to trust a green?</b> In 2026, out of every 100 hours the fixed rule marked suitable, {r} were not; "
+               "with the model, {m} (with its fixed threshold of {u}, the one this screen uses · resultados.md §1).",
                hxh="Hour by hour: why", c_lluvia="Rain next 6 h (mm)", c_viento="Wind at 2 m (km/h)",
                c_dt_help="Difference between air temperature and wet-bulb temperature. Under 2: the droplet does not dry and runs off. "
                "Over 10: the droplet evaporates before reaching the weed (INTA Oliveros).",
@@ -502,9 +502,11 @@ def pestana_manana():
 
     # 5. Cuánto confiar y cuánto está en juego (con el supuesto a la vista).
     r_pct = dato(res, r"^\| Regla fija \(sin IA\) \| \d+ \| \d+ \| ([\d.]+) %")
-    m_pct = dato(res, r"^\| Modelo, umbral 0\.375[^|]*\| \d+ \| \d+ \| ([\d.]+) %")
+    m_pct = dato(res, r"^\| Modelo, umbral (0\.375)[^|]*\| \d+ \| \d+ \| ([\d.]+) %")
     if r_pct and m_pct:
-        st.caption(t["confianza"].format(r=round(float(r_pct[0])), m=round(float(m_pct[0]))))
+        # 46 = el modelo con su umbral fijo (el de la operación real). En Medición, 45,5 % es a igual cantidad de avisos.
+        st.markdown(f'<div class="chica">{t["confianza"].format(r=round(float(r_pct[0])), m=round(float(m_pct[1])), u=coma(m_pct[0], idioma))}</div>',
+                    unsafe_allow_html=True)
     st.caption(t["riesgo_txt"].format(total=f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ","), ha=ha, costo=costo))
     st.warning(t["aviso"], icon="⚠️")
 
