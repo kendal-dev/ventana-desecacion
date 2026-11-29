@@ -107,7 +107,17 @@ def main():
             L.append(f"| {n} | {dia.strftime('%d/%m/%Y')} | {aptas} | {int(r.falso_regla)} | {int(r.falso_modelo)} | {int(r.perdido_regla)} | {int(r.perdido_modelo)} |")
         else:
             L.append(f"| {n} | {dia.strftime('%d/%m/%Y')} | sin datos | | | | |")
-    L += ["", "El caso 2 (26/11/2025) cae en el período de entrenamiento: no se mide.", "",
+    L += ["", "El caso 2 (26/11/2025) cae en el período de entrenamiento: no se mide.", ""]
+    # días para mostrar en la demo: donde más gana el modelo y donde más pierde (se muestran los dos)
+    dif = (por_dia["falso_regla"] - por_dia["falso_modelo"]).sort_values()
+    gana, pierde = [str(x.date()) for x in dif.index[-3:][::-1]], [str(x.date()) for x in dif.index[:2]]
+    import json
+    json.dump({"gana": gana, "pierde": pierde}, open("datos/demo.json", "w"))
+    L += ["## 5. Días para la demo", "",
+          "- Donde más gana el modelo (menos verdes falsos que la regla): " + ", ".join(
+              f"{pd.Timestamp(x).strftime('%d/%m/%Y')} ({int(por_dia.loc[x, 'falso_regla'])} contra {int(por_dia.loc[x, 'falso_modelo'])})" for x in gana) + ".",
+          "- Donde más pierde: " + ", ".join(
+              f"{pd.Timestamp(x).strftime('%d/%m/%Y')} ({int(por_dia.loc[x, 'falso_regla'])} contra {int(por_dia.loc[x, 'falso_modelo'])})" for x in pierde) + ".", "",
           "## Límites", "",
           "- Una sola estación (aeropuerto, a unos 35 km de Montero). En otro lote el viento y la lluvia cambian.",
           "- El METAR da el viento en nudos enteros y la lluvia como «llovió / no llovió», sin milímetros.",

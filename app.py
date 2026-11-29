@@ -185,8 +185,11 @@ with tab_m:
 
 with tab_r:
     verdad, vispera = historia()
-    dia = st.date_input(t["fecha"], value=pd.Timestamp("2026-03-04"), min_value=pd.Timestamp("2026-01-01"),
-                        max_value=verdad.index.max().normalize() - pd.Timedelta(days=1))
+    demo = json.loads((DATOS / "demo.json").read_text()) if (DATOS / "demo.json").exists() else {"gana": ["2026-06-01"], "pierde": []}
+    st.caption("Donde más gana el modelo: " + ", ".join(pd.Timestamp(x).strftime("%d/%m") for x in demo["gana"])
+               + " · donde más pierde: " + ", ".join(pd.Timestamp(x).strftime("%d/%m") for x in demo["pierde"]))
+    dia = st.date_input(t["fecha"], value=pd.Timestamp(demo["gana"][0]), min_value=pd.Timestamp("2026-01-01"),
+                        max_value=verdad.index.max().normalize() - pd.Timedelta(days=1), format="DD/MM/YYYY")
     cf, cvd = del_dia(condiciones(vispera), dia), del_dia(condiciones(verdad), dia)
     filas = [(t["regla"], color_regla(cf["apta"]), cf.apply(motivo, axis=1))]
     prob, info = prob_modelo(vispera)
@@ -200,10 +203,11 @@ with tab_r:
     st.altair_chart(franja(filas, t), use_container_width=True)
     falsos_regla = int((cf["apta"] & ~cvd["apta"]).sum())
     a, b = st.columns(2)
-    a.metric(f"{t['falsos']} · {t['regla']}", falsos_regla, f"Bs {falsos_regla and ha * costo:,.0f}".replace(",", "."), delta_color="off")
+    a.metric(f"{t['falsos']} · {t['regla']}", falsos_regla)
     if decision is not None:
         falsos_modelo = int((decision & ~cvd["apta"]).sum())
-        b.metric(f"{t['falsos']} · {t['modelo']}", falsos_modelo, f"Bs {falsos_modelo and ha * costo:,.0f}".replace(",", "."), delta_color="off")
+        b.metric(f"{t['falsos']} · {t['modelo']}", falsos_modelo)
+    st.caption(f"Aplicar en una de esas horas arriesga la pasada entera: Bs {ha * costo:,.0f}".replace(",", ".") + f" ({ha} ha × Bs {costo}).")
 
 with tab_e:
     r = AQUI / "resultados.md"

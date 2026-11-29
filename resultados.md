@@ -66,6 +66,11 @@ Error medio del viento del pronóstico crudo contra la estación: 3.6 km/h (sesg
 
 El caso 2 (26/11/2025) cae en el período de entrenamiento: no se mide.
 
+## 5. Días para la demo
+
+- Donde más gana el modelo (menos verdes falsos que la regla): 15/06/2026 (9 contra 2), 12/06/2026 (9 contra 2), 11/10/2026 (5 contra 0).
+- Donde más pierde: 29/03/2026 (2 contra 9), 05/04/2026 (3 contra 10).
+
 ## Límites
 
 - Una sola estación (aeropuerto, a unos 35 km de Montero). En otro lote el viento y la lluvia cambian.

@@ -1,20 +1,75 @@
-# Ventana de desecación — Montero
+# Ventana de desecación — Norte Integrado
 
 National Tech Hackathon Bolivia 2026 · sede Santa Cruz · domingo 29/11/2026 · Reto 2 (Producir con más certeza)
 
 ## La frase
 
-Ayudamos al productor de soya del Norte Integrado (Montero) y a su técnico a decidir **a qué hora de
-mañana aplicar el desecante de presiembra, o esperar**, y lo comprobamos contando, en días que el modelo
-nunca vio, cuántas horas marcadas "aptas" terminaron con lluvia antes de 6 h o con viento fuera de rango:
-regla fija contra regla + corrección local.
-
-## Un usuario, un caso, una decisión
+Ayudamos al productor de soya del Norte Integrado y a su técnico a decidir **a qué hora de mañana aplicar
+el desecante de presiembra, o esperar**, y lo comprobamos con 332 días de 2026 que el modelo nunca vio:
+contamos cuántas horas marcadas "aptas" no lo fueron según la estación real de Viru Viru, con la regla
+fija y con el modelo local.
 
 - Usuario: productor mediano de soya y técnico de cooperativa.
-- Caso: desecación de presiembra con glifosato, en Montero, campaña de verano 2026-2027.
+- Caso: desecación de presiembra con glifosato, campaña de verano 2026-2027 (hoy se está sembrando).
 - Decisión: a qué hora de mañana aplico, o espero.
 
-## Estado
+## Qué medimos (ver `resultados.md`)
 
-En construcción durante el evento. Ver los commits.
+Una hora es **apta** si la estación no reporta lluvia en las 6 h siguientes, el viento está entre 3 y
+12 km/h y el Delta T entre 2 y 10.
+
+| Enfoque | Verdes dados | Verdes falsos | Verdes perdidos |
+|---|---|---|---|
+| Regla fija, sin IA (pronóstico + umbrales, lo que ya existe) | 892 | 485 (54 %) | 263 |
+| Modelo local, con IA, dando los mismos verdes | 892 | 405 (45 %) | 183 |
+
+- Con la regla fija, **más de la mitad de las horas "aptas" no lo eran** en la estación real.
+- El modelo baja los verdes falsos 16,5 % y los verdes perdidos 30,4 %.
+- Contra una regla más dura (9 h sin lluvia, viento 4-11): 19,2 % menos verdes falsos.
+- Por condición: "6 h sin lluvia" acierta 86,0 % contra 68,5 % de la regla; viento 82,0 % contra 76,3 %.
+- **Dónde pierde:** en enero, marzo y septiembre de 2026 dio más verdes falsos que la regla. Está en la tabla.
+
+## Cómo funciona
+
+1. `bajar_datos.py` baja tres cosas:
+   - la **verdad**: observaciones horarias reales del aeropuerto Viru Viru (METAR SLVR), del archivo
+     público del Iowa Environmental Mesonet;
+   - el **pronóstico de la víspera** de Open-Meteo para ese punto (Previous Runs, `_previous_day1`);
+   - el pronóstico de mañana, que queda guardado para andar **sin internet**.
+2. `regla.py` — SIN IA: pronóstico crudo + umbrales fijos. Es lo que ya hacen servicios como Agrofy.
+3. `modelo.py` — CON IA: tres LightGBM chicos (lluvia, viento, Delta T) que aprenden de la estación cuándo
+   el pronóstico global se equivoca en este lugar. La probabilidad de "apta" es el producto de las tres.
+4. `evaluar.py` — entrena con 2024-2025, mide en 2026, sin mezclar. Escribe `resultados.md`.
+5. `app.py` — la pantalla: la franja de mañana, repetir un día real de 2026, el costo en riesgo
+   (lo escribe el usuario) y el cuaderno de campo (`cuaderno.csv`). Español e inglés.
+
+```
+python bajar_datos.py      # datos (ya están en datos/)
+python modelo.py           # entrena
+python evaluar.py          # mide
+streamlit run app.py       # pantalla
+```
+
+## Datos e IA responsables
+
+- **Fuentes:** METAR SLVR (Iowa Environmental Mesonet) y Open-Meteo. Abiertas, sin datos personales.
+- **Sin fuga de datos:** al modelo solo le entra el pronóstico emitido el día anterior y la hora del día.
+- **Umbrales:** viento 3-12 km/h y Delta T 2-10 (INTA Pergamino, INTA Oliveros); 6 h sin lluvia (etiqueta
+  del glifosato). Son guías argentinas: no hallamos una boliviana. Se pueden cambiar en `regla.py`.
+- **Viento:** la estación y el pronóstico lo dan a 10 m; se pasa a 2 m con FAO-56 (× 0,748).
+- **El costo no lo inventamos:** lo escribe el usuario. No hay cifra pública de una pasada en Santa Cruz.
+- **Decide la persona:** la pantalla da una recomendación y el porqué; la etiqueta del producto manda.
+- **Límites:** una sola estación (aeropuerto, a unos 35 km de Montero); el METAR da lluvia "sí/no", sin
+  milímetros; menos de tres años de datos; no detecta inversión térmica (solo avisa).
+
+## Lo que probamos y no funcionó
+
+Primero usamos como verdad el archivo histórico de Open-Meteo para Montero (reanálisis ERA5). Ahí el
+modelo **no** le ganó a la regla: el pronóstico y el reanálisis se parecen demasiado, son dos modelos.
+Por eso cambiamos a una estación real. El historial de commits lo muestra.
+
+## Viabilidad
+
+- Corre en una laptop, sin GPU y sin internet. Datos y librerías gratis. Entrenar tarda segundos.
+- Siguiente paso (final nacional): la estación de una cooperativa en el lote, más puntos del Norte
+  Integrado y del Este, y validar los umbrales con un agrónomo local.
