@@ -1,13 +1,15 @@
 """La regla SIN IA y las piezas comunes.
 
-La regla es lo que ya hacen servicios como Agrofy "Ventana de aplicación":
+La regla es lo que ya hacen servicios como Agrofy "Ventana de aplicación"
+(Agrofy News, "Ventana de aplicación", consultado el 29/11/2026):
 pronóstico crudo + umbrales fijos. Es nuestra línea base.
 
 Umbrales (editables; la etiqueta del producto manda):
 - 6 h sin lluvia después de aplicar: etiqueta de glifosato (4 a 6 h; UBA, etiqueta SAG Chile 03/03/2021).
 - viento 3 a 12 km/h: INTA Pergamino (mínimo) e INTA Oliveros (máximo).
   Open-Meteo da el viento a 10 m de altura. Se pasa a 2 m (más cerca del botalón) con el perfil
-  logarítmico de FAO-56 (ec. 47): u2 = u10 x 0,748. En Montero la mediana a 10 m es 15 km/h.
+  logarítmico de FAO-56 (ec. 47): u2 = u10 x 0,748. En la estación Viru Viru la mediana a 10 m, de 06 a 18 h
+  en 2024-2025, es 20,4 km/h (medido 29/11/2026).
 - Delta T 2 a 10: INTA Oliveros.
 """
 from pathlib import Path
