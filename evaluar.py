@@ -34,13 +34,50 @@ def fila(nombre, pred, real):
     return f"| {nombre} | {c['verdes_dados']} | {c['verdes_falsos']} | {fp} % | {c['verdes_perdidos']} | {pp} % |", c
 
 
+def ajustar_regla(cf, cv, entreno):
+    """C1: la regla SIN IA con umbrales buscados SOLO en 2024-2025 (nunca mirando 2026).
+
+    Grilla de umbrales sobre el pronóstico de la víspera. Tres criterios, porque el resultado depende del criterio:
+    - "igual volumen": la misma cantidad de avisos que la regla de manual en 2024-2025 (±5 %), con la menor
+      cantidad de falsos. Es la principal: compara peras con peras.
+    - "menos errores": la que suma menos falsos + perdidos en 2024-2025.
+    - "F1": la de mejor F1 en 2024-2025 (sale muy permisiva).
+    Devuelve {criterio: (umbrales, serie apta)}.
+    """
+    import itertools
+    L, V, D, R = cf["lluvia_6h"].values, cf["viento_2m"].values, cf["delta_t"].values, cv["apta"].values
+    tr = np.asarray(entreno)
+    base = (L < 0.2) & (V >= 3) & (V <= 12) & (D >= 2) & (D <= 10)
+    n0 = base[tr].sum()
+    mejor = {}
+    for mm, vmin, vmax, dmin, dmax in itertools.product([0.2, 0.5, 1, 2, 3, 5], [0, 1, 2, 3, 4],
+                                                         [9, 10, 11, 12, 13, 14], [1, 2, 3, 4], [8, 9, 10, 11, 12]):
+        a = (L < mm) & (V >= vmin) & (V <= vmax) & (D >= dmin) & (D <= dmax)
+        tp, fp, fn = (a & R)[tr].sum(), (a & ~R)[tr].sum(), (~a & R)[tr].sum()
+        u = (mm, vmin, vmax, dmin, dmax)
+        notas = {"menos errores": fp + fn, "F1": -2 * tp / max(2 * tp + fp + fn, 1)}
+        if abs(a[tr].sum() - n0) <= 0.05 * n0:
+            notas["igual volumen"] = fp
+        for k, v in notas.items():
+            if k not in mejor or v < mejor[k][0]:
+                mejor[k] = (v, u, a)
+    return {k: (u, pd.Series(a, index=cf.index)) for k, (_, u, a) in mejor.items()}
+
+
+def texto_umbrales(u):
+    mm, vmin, vmax, dmin, dmax = u
+    return f"lluvia < {mm} mm en 6 h, viento {vmin}-{vmax} km/h, Delta T {dmin}-{dmax}"
+
+
 def main():
     X, cv, cf = tabla()
+    ajustadas = ajustar_regla(cf, cv, X.index < CORTE_PRUEBA)
     verdad, vispera = cargar()
     prudente = condiciones(vispera, horas_lluvia=9, v_min=4, v_max=11)["apta"].reindex(X.index)
     modelos, info = cargar_modelo()
     t = X.index >= CORTE_PRUEBA
     X, cv, cf, prudente = X[t], cv[t], cf[t], prudente[t]
+    ajustadas = {k: (u, a[t]) for k, (u, a) in ajustadas.items()}
     pr = predecir(modelos, X)
     p, real = pr["p_apta"], cv["apta"]
     dias = X.index.normalize().nunique()
@@ -57,6 +94,19 @@ def main():
     def baja(a, b):
         return round(100 * (a - b) / max(a, 1), 1)
 
+    # C1: regla ajustada en 2024-2025 contra el modelo a igual cantidad de avisos
+    filas_aj, notas_aj, c_aj = [], [], {}
+    for k in ("igual volumen", "menos errores", "F1"):
+        u, a = ajustadas[k]
+        f_r, c_r = fila(f"Regla ajustada en 2024-2025, criterio «{k}» (sin IA)", a, real)
+        f_m, c_m = fila(f"Modelo, a igual cantidad de avisos que esa regla", p >= umbral_para(p, c_r["verdes_dados"]), real)
+        filas_aj += [f_r, f_m]
+        c_aj[k] = (c_r, c_m)
+        notas_aj.append(f"- Criterio «{k}» ({texto_umbrales(u)}): el modelo baja los verdes falsos "
+                        f"{baja(c_r['verdes_falsos'], c_m['verdes_falsos'])} % ({c_r['verdes_falsos']} → {c_m['verdes_falsos']}) "
+                        f"y los perdidos {baja(c_r['verdes_perdidos'], c_m['verdes_perdidos'])} % "
+                        f"({c_r['verdes_perdidos']} → {c_m['verdes_perdidos']}).")
+
     L = ["# Resultados", "",
          f"Medido en 2026: **{dias} días, {len(X)} horas de trabajo** (06:00 a 18:00) que el modelo nunca vio.",
          f"Entrenado con {info['horas_entrenamiento']} horas anteriores al {CORTE_PRUEBA}. Umbrales elegidos en 2025, no en 2026.",
@@ -69,6 +119,15 @@ def main():
          f"({c_regla['verdes_falsos']} → {c_m1['verdes_falsos']}) y los perdidos {baja(c_regla['verdes_perdidos'], c_m1['verdes_perdidos'])} %.",
          f"- A igual cantidad que la regla prudente: verdes falsos {baja(c_prud['verdes_falsos'], c_m2['verdes_falsos'])} % menos "
          f"({c_prud['verdes_falsos']} → {c_m2['verdes_falsos']}).", "",
+         "## 1 bis. La línea base que más duele: la regla con umbrales ajustados (sin IA)", "",
+         "Los umbrales se buscaron en una grilla **solo con 2024-2025**; 2026 no se miró para elegirlos. "
+         "El resultado depende del criterio, así que van los tres.", "",
+         *cab, *filas_aj, "", *notas_aj, "",
+         f"- **Lo que decimos:** {baja(c_regla['verdes_falsos'], c_m1['verdes_falsos'])} % menos verdes falsos contra la regla de manual; "
+         f"~{baja(c_aj['igual volumen'][0]['verdes_falsos'], c_aj['igual volumen'][1]['verdes_falsos']):.0f} % contra una regla ajustada "
+         "con la misma cantidad de avisos.",
+         "- Con la regla más permisiva (criterio F1) el modelo casi no mejora: cuando se avisa casi todo, "
+         "no hay mucho que corregir.", "",
          "## 2. Condición por condición: ¿quién acierta más?", "",
          "| Condición | Regla fija acierta | Modelo acierta | Diferencia |", "|---|---|---|---|"]
     for k in PIEZAS:

@@ -21,10 +21,16 @@ Una hora es **apta** si la estación no reporta lluvia en las 6 h siguientes, el
 | Enfoque | Verdes dados | Verdes falsos | Verdes perdidos |
 |---|---|---|---|
 | Regla fija, sin IA (pronóstico + umbrales, lo que ya existe) | 892 | 485 (54 %) | 263 |
-| Modelo local, con IA, dando los mismos verdes | 892 | 405 (45 %) | 183 |
+| Modelo local, con IA, a igual cantidad de avisos | 892 | 405 (45 %) | 183 |
+| Regla con umbrales ajustados en 2024-2025, sin IA (lluvia < 2 mm, viento 1-11, Delta T 3-10) | 918 | 452 (49 %) | 204 |
+| Modelo local, con IA, a igual cantidad de avisos que esa regla | 919 | 423 (46 %) | 174 |
 
 - Con la regla fija, **más de la mitad de las horas "aptas" no lo eran** en la estación real.
-- El modelo baja los verdes falsos 16,5 % y los verdes perdidos 30,4 %.
+- **Dos números, los dos ciertos:** contra la regla de manual el modelo baja los verdes falsos **16,5 %**
+  (y los perdidos 30,4 %). Contra una regla sin IA con umbrales ajustados en 2024-2025 la ventaja es
+  **~6 %** (6,4 % en falsos, 14,7 % en perdidos). Los umbrales de esa regla se eligieron sin mirar 2026.
+- Si la regla se ajusta con otro criterio la ventaja cambia: 6,7 % («menos errores») y 0,5 % (F1, una regla
+  que avisa casi todo). Las tres están en `resultados.md`, sección 1 bis.
 - Contra una regla más dura (9 h sin lluvia, viento 4-11): 19,2 % menos verdes falsos.
 - Por condición: "6 h sin lluvia" acierta 86,0 % contra 68,5 % de la regla; viento 82,0 % contra 76,3 %.
 - **Dónde pierde:** en enero, marzo y septiembre de 2026 dio más verdes falsos que la regla. Está en la tabla.

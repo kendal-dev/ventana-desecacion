@@ -22,6 +22,26 @@ Horas aptas de verdad en 2026: 670 de 4280 (15.7 %).
 - A igual cantidad de verdes que la regla fija, el modelo baja los verdes falsos 16.5 % (485 → 405) y los perdidos 30.4 %.
 - A igual cantidad que la regla prudente: verdes falsos 19.2 % menos (323 → 261).
 
+## 1 bis. La línea base que más duele: la regla con umbrales ajustados (sin IA)
+
+Los umbrales se buscaron en una grilla **solo con 2024-2025**; 2026 no se miró para elegirlos. El resultado depende del criterio, así que van los tres.
+
+| Enfoque | Verdes dados | Verdes falsos | % de sus verdes que eran falsos | Verdes perdidos | % de las aptas que perdió |
+|---|---|---|---|---|---|
+| Regla ajustada en 2024-2025, criterio «igual volumen» (sin IA) | 918 | 452 | 49.2 % | 204 | 30.4 % |
+| Modelo, a igual cantidad de avisos que esa regla | 919 | 423 | 46.0 % | 174 | 26.0 % |
+| Regla ajustada en 2024-2025, criterio «menos errores» (sin IA) | 649 | 283 | 43.6 % | 304 | 45.4 % |
+| Modelo, a igual cantidad de avisos que esa regla | 650 | 264 | 40.6 % | 284 | 42.4 % |
+| Regla ajustada en 2024-2025, criterio «F1» (sin IA) | 1339 | 754 | 56.3 % | 85 | 12.7 % |
+| Modelo, a igual cantidad de avisos que esa regla | 1339 | 750 | 56.0 % | 81 | 12.1 % |
+
+- Criterio «igual volumen» (lluvia < 2 mm en 6 h, viento 1-11 km/h, Delta T 3-10): el modelo baja los verdes falsos 6.4 % (452 → 423) y los perdidos 14.7 % (204 → 174).
+- Criterio «menos errores» (lluvia < 0.5 mm en 6 h, viento 0-10 km/h, Delta T 3-8): el modelo baja los verdes falsos 6.7 % (283 → 264) y los perdidos 6.6 % (304 → 284).
+- Criterio «F1» (lluvia < 2 mm en 6 h, viento 0-12 km/h, Delta T 2-10): el modelo baja los verdes falsos 0.5 % (754 → 750) y los perdidos 4.7 % (85 → 81).
+
+- **Lo que decimos:** 16.5 % menos verdes falsos contra la regla de manual; ~6 % contra una regla ajustada con la misma cantidad de avisos.
+- Con la regla más permisiva (criterio F1) el modelo casi no mejora: cuando se avisa casi todo, no hay mucho que corregir.
+
 ## 2. Condición por condición: ¿quién acierta más?
 
 | Condición | Regla fija acierta | Modelo acierta | Diferencia |
