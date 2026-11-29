@@ -9,8 +9,8 @@ Declaración pedida por las reglas del evento.
   y la rúbrica que le dio el equipo. También propuso cambiar la verdad a una estación real cuando el
   primer experimento salió mal.
 - **Qué hizo el equipo:** eligió el reto y el problema, revisó los resultados, decidió qué se arreglaba
-  (por ejemplo: decir los dos números, 16,5 % y ~6 %, y contar la lluvia «en la vecindad» como criterio
-  prudente), habló con los mentores y preparó la defensa. Las preguntas a mentores, con nombre y hora, se
+  (por ejemplo: decir siempre los dos números, hoy 16,3 % y ~7 % según `resultados.md`, y contar la lluvia
+  «en la vecindad» como criterio prudente), habló con los mentores y preparó la defensa. Las preguntas a mentores, con nombre y hora, se
   agregan acá a medida que pasan.
 - **Sobre los horarios de los commits:** los primeros 17 commits (09:45-09:59 y 10:19-10:25 del 29/11) los
   hizo Claude Code en tandas: los de 09:45-09:59 mientras Daniel almorzaba, y los de 10:19-10:25 mientras
