@@ -684,7 +684,7 @@ def pestana_manana():
     r_pct = dato(res, r"^\| Regla fija \(sin IA\) \| \d+ \| \d+ \| ([\d.]+) %")
     m_pct = dato(res, r"^\| Modelo, umbral (0\.375)[^|]*\| \d+ \| \d+ \| ([\d.]+) %")
     confianza = None
-    if jurado and r_pct and m_pct:
+    if r_pct and m_pct:
         # 46 = el modelo con su umbral fijo (el de la operación real). En Medición, 45,5 % es a igual cantidad de avisos.
         confianza = f'<div class="chica">{t["confianza"].format(r=round(float(r_pct[0])), m=round(float(m_pct[1])), u=coma(m_pct[0], idioma))}</div>'
         st.markdown(confianza, unsafe_allow_html=True)
