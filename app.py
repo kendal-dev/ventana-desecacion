@@ -394,7 +394,7 @@ def franja(filas, t):
         color=alt.Color("color:N", scale=None),
         tooltip=[alt.Tooltip("hora_txt:N", title=t["hora"]), alt.Tooltip("txt:N", title=t["porque"])])
     return (barras.properties(height=70 * len(filas) + 40)
-            .configure_axis(labelFontSize=14, labelColor="#1f2a24", titleFontSize=14, titleColor="#1f2a24",
+            .configure_axis(labelFontSize=14, labelColor="#cfe3d6", titleFontSize=14, titleColor="#cfe3d6",
                             domain=False, ticks=False)
             .configure_view(stroke=None))
 
@@ -421,7 +421,7 @@ def seccion_voz(r):
     lenguaje) -> la misma respuesta de la pantalla, o el cuaderno precargado que se guarda solo al confirmar.
     """
     import voz
-    st.markdown(f'<div class="rotulo">{t["v_titulo"]}</div>', unsafe_allow_html=True)
+    st.markdown(diseno.rotulo("mic", t["v_titulo"].replace("🎙️", "").strip(), ' data-seccion="🎙️"'), unsafe_allow_html=True)
     audio = st.audio_input(t["v_grabar"], key="v_audio")
     if audio is not None:
         datos = audio.getvalue()
@@ -586,8 +586,8 @@ jurado = st.sidebar.toggle({"es": "Ver cómo lo medimos (jurado)", "en": "See ho
 _, bajado_cab = leer_pronostico()
 st.markdown(diseno.cabecera(
     t["titulo"], t["sub"],
-    f'<span class="chip">📍 {t["chip_zona"]}</span><span class="chip">🛰️ {t["bajado"]}: {bajado_cab}</span>'
-    f'<span class="chip off">📴 {t["chip_offline"]}</span>'), unsafe_allow_html=True)
+    diseno.chip("pin", t["chip_zona"]) + diseno.chip("satelite", f'{t["bajado"]}: {bajado_cab}')
+    + diseno.chip("sinred", t["chip_offline"], "off")), unsafe_allow_html=True)
 if jurado:
     tab_m, tab_r, tab_e, tab_c, tab_f = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"], t["fuentes"]])
 else:
@@ -661,7 +661,7 @@ def pestana_manana():
 
     # 3. El porqué: la franja, su leyenda y la tabla hora por hora.
     if jurado:   # el productor ya tiene el reloj; la franja con la regla al lado es para el jurado
-        st.markdown(f'<div class="rotulo">{t["franja_de"].format(dia=dia_txt)}</div>', unsafe_allow_html=True)
+        st.markdown(diseno.rotulo("calendario", t["franja_de"].format(dia=dia_txt)), unsafe_allow_html=True)
         st.altair_chart(franja(filas, t), width="stretch")
     leyenda(t)
     with st.expander(t["hxh"]):
@@ -709,7 +709,7 @@ def pestana_manana():
         st.markdown(diseno.nasa(cm.read_text(encoding="utf-8"), manana.month - 1, idioma, t["limite"]), unsafe_allow_html=True)
     riesgo_txt = t["riesgo_txt"].format(total=total, ha=ha, costo=costo)
     st.caption(riesgo_txt)
-    st.warning(t["aviso"], icon="⚠️")
+    st.warning(t["aviso"], icon=":material/warning:")
 
     # 5 bis. La voz, sin internet: pregunta lo que esta pantalla ya respondió, o dicta el cuaderno.
     # Si algo falla (Whisper, el micrófono, el audio), un aviso chico y la pestaña sigue: nunca st.stop().
@@ -798,6 +798,9 @@ if jurado:
         real_no_apta = ~cvd["apta"].fillna(False).astype(bool) & ~sin_dato
         falsos_regla = int((cf["apta"] & real_no_apta).sum())
         falsos_modelo = int((decision & real_no_apta).sum()) if decision is not None else None
+        if decision is not None:   # el reloj de ese día real, con lo que el modelo veía la víspera
+            st.markdown(diseno.reloj(col, mejor_ventana(decision), idioma, texto_modelo(p, t),
+                                     ejemplo=pd.Timestamp(dia).strftime("%d/%m/%Y")), unsafe_allow_html=True)
 
         # La comparación con / sin IA, como contraste: dos tarjetas del mismo tamaño.
         tarjetas = (f'<div><div class="lbl">{t["regla"]}</div><div class="n" data-falsos="regla">{falsos_regla}</div>'

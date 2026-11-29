@@ -1,10 +1,10 @@
 # Tema de la pantalla. Todo local: fuente del sistema, sin Google Fonts ni CDN (anda sin internet).
 [theme]
-base = "light"
-primaryColor = "#2e9e5b"          # el verde de «apta»
-backgroundColor = "#f7f8f5"
-secondaryBackgroundColor = "#eaf2ec"
-textColor = "#1f2a24"
+base = "dark"
+primaryColor = "#47c47a"          # el verde de «apta», en la paleta oscura
+backgroundColor = "#0b1f17"       # verde bosque
+secondaryBackgroundColor = "#163a2c"
+textColor = "#eaf5ee"
 font = "sans serif"
 
 [browser]
