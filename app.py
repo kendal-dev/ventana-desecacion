@@ -390,7 +390,7 @@ def franja(filas, t):
     base = alt.Chart(d).encode(
         x=alt.X("hh:O", title=t["hora"], sort=horas, scale=alt.Scale(domain=horas), axis=alt.Axis(labelAngle=0)),
         y=alt.Y("fila:N", title=None, sort=orden, axis=alt.Axis(labelLimit=260)))
-    barras = base.mark_rect(stroke="white", strokeWidth=2).encode(
+    barras = base.mark_rect(stroke="#0b1f17", strokeWidth=3, cornerRadius=4).encode(
         color=alt.Color("color:N", scale=None),
         tooltip=[alt.Tooltip("hora_txt:N", title=t["hora"]), alt.Tooltip("txt:N", title=t["porque"])])
     return (barras.properties(height=70 * len(filas) + 40)

@@ -37,7 +37,7 @@ TXT = {
                        "La hora sale verde si «apta» llega a {u} %.",
                p_lluvia="Probabilidad de que no llueva en las 6 h siguientes", p_viento="Probabilidad de viento en rango (3-12 km/h)",
                p_dt="Probabilidad de Delta T en rango (2-10)", p_apta="Probabilidad de que la hora sea apta (las tres a la vez)",
-               p_apta_c="apta", lluvia6="mm en 6 h",
+               p_apta_c="apta", lluvia6="mm·6 h",
                lluvia_l="Lluvia", nube_l="Nublado", sol_l="Despejado", parcial_l="Parcial",
                ley_ok="Apta", ley_duda="Apta justa", ley_no="No apta", ejemplo="Día real de 2026 · {dia}"),
     "en": dict(reloj="The day's clock", reloj_sub="One slice per hour, 06:00 to 18:00. The hand points at the best window.",
@@ -55,7 +55,7 @@ TXT = {
                        "The hour turns green when «suitable» reaches {u} %.",
                p_lluvia="Chance of no rain in the next 6 h", p_viento="Chance of wind in range (3-12 km/h)",
                p_dt="Chance of Delta T in range (2-10)", p_apta="Chance the hour is suitable (all three at once)",
-               p_apta_c="suitable", lluvia6="mm in 6 h",
+               p_apta_c="suitable", lluvia6="mm·6 h",
                lluvia_l="Rain", nube_l="Cloudy", sol_l="Clear", parcial_l="Partly cloudy",
                ley_ok="Suitable", ley_duda="Borderline", ley_no="Not suitable", ejemplo="Real 2026 day · {dia}"),
 }
