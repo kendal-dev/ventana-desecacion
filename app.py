@@ -15,7 +15,7 @@ import streamlit as st
 from regla import DATOS, HORA_DESDE, HORA_HASTA, cargar, condiciones, motivo
 
 AQUI = Path(__file__).parent
-VERDE, AMARILLO, ROJO = "#2e9e5b", "#e3b23c", "#d1495b"
+VERDE, AMARILLO, ROJO, GRIS = "#2e9e5b", "#e3b23c", "#d1495b", "#9aa0a6"
 
 T = {
     "es": dict(titulo="Ventana de desecación · Norte Integrado", sub="¿A qué hora de mañana aplico el desecante, o espero?",
@@ -30,7 +30,8 @@ T = {
                fecha="Elegí un día de 2026 (el modelo nunca lo vio)", falsos="Horas marcadas aptas que NO lo eran",
                horas="horas", idioma="Idioma", hora="Hora", porque="Por qué",
                viejo="El pronóstico guardado es de hace {dias} día(s), no de hoy. Tocá «Actualizar pronóstico».",
-               sin_horas="El pronóstico guardado no trae horas de mañana. Tocá «Actualizar pronóstico»."),
+               sin_horas="El pronóstico guardado no trae horas de mañana. Tocá «Actualizar pronóstico».",
+               sin_dato="sin dato de la estación", n_sin_dato="{n} hora(s) sin dato de la estación (en gris): no cuentan como falsos."),
     "en": dict(titulo="Burndown spray window · Norte Integrado", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
                ha="Hectares to spray", costo="Cost of one pass per hectare (Bs)", lote="Field",
                manana="Tomorrow", repetir="Replay a real day", medicion="Evaluation",
@@ -43,7 +44,8 @@ T = {
                fecha="Pick a day of 2026 (never seen by the model)", falsos="Hours marked suitable that were NOT",
                horas="hours", idioma="Language", hora="Hour", porque="Why",
                viejo="The saved forecast is {dias} day(s) old, not from today. Press «Refresh forecast».",
-               sin_horas="The saved forecast has no hours for tomorrow. Press «Refresh forecast»."),
+               sin_horas="The saved forecast has no hours for tomorrow. Press «Refresh forecast».",
+               sin_dato="no station data", n_sin_dato="{n} hour(s) without station data (grey): not counted as false."),
 }
 
 
@@ -175,7 +177,7 @@ with tab_m:
         col = color_modelo(p, info)
         filas.append((t["modelo"], col, texto_modelo(p)))
         decision = p["p_apta"] >= info["umbral"]
-    st.altair_chart(franja(filas, t), use_container_width=True)
+    st.altair_chart(franja(filas, t), width="stretch")
     v = mejor_ventana(decision)
     a, b = st.columns(2)
     if v:
@@ -211,13 +213,22 @@ with tab_r:
         col = color_modelo(p, info)
         filas.append((t["modelo"], col, texto_modelo(p)))
         decision = p["p_apta"] >= info["umbral"]
-    filas.append((t["paso"], color_regla(cvd["apta"]), cvd.apply(motivo, axis=1)))
-    st.altair_chart(franja(filas, t), use_container_width=True)
-    falsos_regla = int((cf["apta"] & ~cvd["apta"]).sum())
+    # I6: una hora sin dato de la estación NO es "lluvia": va en gris y no cuenta como falso.
+    cvd = cvd.reindex(cf.index)
+    sin_dato = cvd[["lluvia_6h", "viento_2m", "delta_t"]].isna().any(axis=1)
+    col_paso = color_regla(cvd["apta"].fillna(False).astype(bool))
+    col_paso[sin_dato] = GRIS
+    txt_paso = cvd.apply(lambda f: t["sin_dato"] if f[["lluvia_6h", "viento_2m", "delta_t"]].isna().any() else motivo(f), axis=1)
+    filas.append((t["paso"], col_paso, txt_paso))
+    st.altair_chart(franja(filas, t), width="stretch")
+    real_no_apta = ~cvd["apta"].fillna(False).astype(bool) & ~sin_dato
+    falsos_regla = int((cf["apta"] & real_no_apta).sum())
     a, b = st.columns(2)
     a.metric(f"{t['falsos']} · {t['regla']}", falsos_regla)
+    if sin_dato.any():
+        st.caption(t["n_sin_dato"].format(n=int(sin_dato.sum())))
     if decision is not None:
-        falsos_modelo = int((decision & ~cvd["apta"]).sum())
+        falsos_modelo = int((decision & real_no_apta).sum())
         b.metric(f"{t['falsos']} · {t['modelo']}", falsos_modelo)
     st.caption(f"Aplicar en una de esas horas arriesga la pasada entera: Bs {ha * costo:,.0f}".replace(",", ".") + f" ({ha} ha × Bs {costo}).")
 
