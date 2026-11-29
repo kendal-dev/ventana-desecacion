@@ -36,10 +36,12 @@ Una hora es **apta** si la estación no reporta lluvia en las 6 h siguientes, el
      público del Iowa Environmental Mesonet;
    - el **pronóstico de la víspera** de Open-Meteo para ese punto (Previous Runs, `_previous_day1`);
    - el pronóstico de mañana, que queda guardado para andar **sin internet**.
-2. `regla.py` — SIN IA: pronóstico crudo + umbrales fijos. Es lo que ya hacen servicios como Agrofy.
+2. `regla.py` — SIN IA: pronóstico crudo + umbrales fijos. Es lo que ya hacen servicios como Agrofy
+   (Agrofy News, «Ventana de aplicación», consultado el 29/11/2026).
 3. `modelo.py` — CON IA: tres LightGBM chicos (lluvia, viento, Delta T) que aprenden de la estación cuándo
    el pronóstico global se equivoca en este lugar. La probabilidad de "apta" es el producto de las tres.
-4. `evaluar.py` — entrena con 2024-2025, mide en 2026, sin mezclar. Escribe `resultados.md`.
+4. `evaluar.py` — usa el modelo que `modelo.py` entrenó con 2024-2025 y lo mide en 2026, sin mezclar.
+   Escribe `resultados.md`.
 5. `app.py` — la pantalla: la franja de mañana, repetir un día real de 2026, el costo en riesgo
    (lo escribe el usuario) y el cuaderno de campo (`cuaderno.csv`). Español e inglés.
 
