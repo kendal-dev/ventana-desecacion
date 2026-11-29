@@ -1,7 +1,8 @@
 # Resultados
 
 Medido en 2026: **332 días, 4280 horas de trabajo** (06:00 a 18:00) que el modelo nunca vio.
-Entrenado con 9161 horas anteriores al 2026-01-01. Umbrales elegidos en 2025, no en 2026.
+Entrenado con 9161 horas anteriores al 2026-01-01. Umbrales del modelo (0,375 y cauto) y de las reglas ajustadas elegidos con datos anteriores a 2026.
+Las filas «a igual cantidad de avisos» son una comparación retrospectiva: toman del modelo tantas horas como avisos dio la regla en 2026 (usan la cantidad, no si acertaron). En la operación real manda el umbral fijo 0,375.
 Verdad: estación real del aeropuerto Viru Viru (METAR SLVR, Warnes). Pronóstico: Open-Meteo, emitido la víspera.
 Matiz: `_previous_day1` es el pronóstico hecho 24 h antes de **cada hora**, no una sola emisión por día; afecta igual a la regla y al modelo.
 
@@ -21,6 +22,7 @@ Horas aptas de verdad en 2026: 670 de 4280 (15.7 %).
 
 - **Verde falso:** dijo «apta» y no lo era (el producto se lava o hay deriva). Es el error caro.
 - **Verde perdido:** dijo «no apta» y sí lo era (se perdió una ventana buena).
+- Persistencia: en 35 horas no hay dato del día anterior y cuentan como «no apta». Solo en las 4245 horas con dato: persistencia 476 falsos de 659 avisos, regla fija 483 de 889, modelo 405 de 891.
 - A igual cantidad de avisos que la regla fija, el modelo baja los verdes falsos 16.5 % (485 → 405) y los perdidos 30.4 %.
 - A igual cantidad que la regla prudente: verdes falsos 19.2 % menos (323 → 261).
 
@@ -31,18 +33,18 @@ Los umbrales se buscaron en una grilla **solo con 2024-2025**; 2026 no se miró 
 | Enfoque | Verdes dados | Verdes falsos | % de sus verdes que eran falsos | Verdes perdidos | % de las aptas que perdió |
 |---|---|---|---|---|---|
 | Regla ajustada en 2024-2025, criterio «igual volumen» (sin IA) | 918 | 452 | 49.2 % | 204 | 30.4 % |
-| Modelo, a igual cantidad de avisos que esa regla | 919 | 423 | 46.0 % | 174 | 26.0 % |
+| Modelo, a igual cantidad de avisos que esa regla | 918 | 422 | 46.0 % | 174 | 26.0 % |
 | Regla ajustada en 2024-2025, criterio «menos errores» (sin IA) | 649 | 283 | 43.6 % | 304 | 45.4 % |
-| Modelo, a igual cantidad de avisos que esa regla | 650 | 264 | 40.6 % | 284 | 42.4 % |
+| Modelo, a igual cantidad de avisos que esa regla | 649 | 264 | 40.7 % | 285 | 42.5 % |
 | Regla ajustada en 2024-2025, criterio «F1» (sin IA) | 1339 | 754 | 56.3 % | 85 | 12.7 % |
 | Modelo, a igual cantidad de avisos que esa regla | 1339 | 750 | 56.0 % | 81 | 12.1 % |
 
-- Criterio «igual volumen» (lluvia < 2 mm en 6 h, viento 1-11 km/h, Delta T 3-10): el modelo baja los verdes falsos 6.4 % (452 → 423) y los perdidos 14.7 % (204 → 174).
-- Criterio «menos errores» (lluvia < 0.5 mm en 6 h, viento 0-10 km/h, Delta T 3-8): el modelo baja los verdes falsos 6.7 % (283 → 264) y los perdidos 6.6 % (304 → 284).
+- Criterio «igual volumen» (lluvia < 2 mm en 6 h, viento 1-11 km/h, Delta T 3-10): el modelo baja los verdes falsos 6.6 % (452 → 422) y los perdidos 14.7 % (204 → 174).
+- Criterio «menos errores» (lluvia < 0.5 mm en 6 h, viento 0-10 km/h, Delta T 3-8): el modelo baja los verdes falsos 6.7 % (283 → 264) y los perdidos 6.2 % (304 → 285).
 - Criterio «F1» (lluvia < 2 mm en 6 h, viento 0-12 km/h, Delta T 2-10): el modelo baja los verdes falsos 0.5 % (754 → 750) y los perdidos 4.7 % (85 → 81).
 
-- **Lo que decimos:** 16.5 % menos verdes falsos contra la regla de manual; ~6 % contra una regla ajustada con la misma cantidad de avisos.
-- Con la regla más permisiva (criterio F1) el modelo casi no mejora: cuando se avisa casi todo, no hay mucho que corregir.
+- **Lo que decimos:** 16.5 % menos verdes falsos contra la regla de manual; ~7 % contra una regla ajustada con la misma cantidad de avisos.
+- Con la regla más permisiva (criterio F1, avisa en ~31 % de las horas) el modelo casi no mejora. No sabemos por qué: no está medido.
 
 ## 2. Condición por condición: ¿quién acierta más?
 
@@ -60,7 +62,7 @@ Error medio del viento del pronóstico crudo contra la estación: 3.6 km/h (sesg
 
 ## 2 bis. ¿Es suerte? (a igual cantidad de avisos que la regla fija)
 
-- El modelo da 80 verdes falsos menos en 2026. Remuestreando los días 5.000 veces, el intervalo del 95 % va de 17 a 140: no cruza el cero.
+- El modelo da 80 verdes falsos menos en 2026. Remuestreando los días 5.000 veces, el intervalo del 95 % va de 17 a 140: no cruza el cero. Ojo: el intervalo está condicionado a estas predicciones y trata los días como independientes.
 - Día por día: mejor en 96 días, igual en 188, peor en 48.
 
 ## 3. Mes por mes (a igual cantidad de avisos que la regla fija): dónde gana y dónde pierde

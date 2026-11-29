@@ -27,6 +27,12 @@ CASOS_FIJOS = {1: "2026-08-15", 3: "2026-06-14", 4: "2026-03-19", 5: "2026-03-13
 NOMBRE = {"ok_lluvia": "6 h sin lluvia", "ok_viento": "Viento entre 3 y 12 km/h", "ok_delta_t": "Delta T entre 2 y 10"}
 
 
+def top(prob, cuantos):
+    """Las 'cuantos' horas con mayor probabilidad: EXACTAMENTE la misma cantidad de avisos que la regla.
+    Desempate fijo: a igual probabilidad, la hora más temprana (orden del índice)."""
+    return prob.rank(method="first", ascending=False) <= cuantos
+
+
 def fila(nombre, pred, real):
     c = contar(pred, real)
     fp = round(100 * c["verdes_falsos"] / max(c["verdes_dados"], 1), 1)
@@ -86,13 +92,21 @@ def main():
            "|---|---|---|---|---|---|"]
     f_regla, c_regla = fila("Regla fija (sin IA)", cf["apta"], real)
     f_prud, c_prud = fila("Regla prudente (sin IA)", prudente, real)
-    f_m1, c_m1 = fila("Modelo, a igual cantidad de avisos que la regla fija", p >= umbral_para(p, c_regla["verdes_dados"]), real)
-    f_m2, c_m2 = fila("Modelo, a igual cantidad de avisos que la regla prudente", p >= umbral_para(p, c_prud["verdes_dados"]), real)
+    f_m1, c_m1 = fila("Modelo, a igual cantidad de avisos que la regla fija", top(p, c_regla["verdes_dados"]), real)
+    f_m2, c_m2 = fila("Modelo, a igual cantidad de avisos que la regla prudente", top(p, c_prud["verdes_dados"]), real)
     f_u1, _ = fila(f"Modelo, umbral {info['umbral']} (elegido en 2025)", p >= info["umbral"], real)
     f_u2, _ = fila(f"Modelo, umbral cauto {info['umbral_cauto']} (elegido en 2025)", p >= info["umbral_cauto"], real)
     # I2: persistencia, la referencia más simple: "mañana a esta hora, igual que hoy" (con la estación)
-    pers = condiciones(verdad)["apta"].shift(24, freq="h").reindex(X.index).fillna(False).astype(bool)
+    c_ayer = condiciones(verdad).shift(24, freq="h").reindex(X.index)
+    con_ayer = c_ayer[["lluvia_6h", "viento_2m", "delta_t"]].notna().all(axis=1)
+    pers = c_ayer["apta"].fillna(False).astype(bool)
     f_pers, _ = fila("Persistencia: mañana igual que hoy a la misma hora (estación, sin IA)", pers, real)
+
+    sub = con_ayer.values
+    cp, cr, cm = (contar(np.asarray(x)[sub], np.asarray(real)[sub]) for x in (pers, cf["apta"], top(p, int(cf["apta"].sum()))))
+    nota_pers = (f"- Persistencia: en {int((~sub).sum())} horas no hay dato del día anterior y cuentan como «no apta». "
+                 f"Solo en las {int(sub.sum())} horas con dato: persistencia {cp['verdes_falsos']} falsos de {cp['verdes_dados']} avisos, "
+                 f"regla fija {cr['verdes_falsos']} de {cr['verdes_dados']}, modelo {cm['verdes_falsos']} de {cm['verdes_dados']}.")
 
     def baja(a, b):
         return round(100 * (a - b) / max(a, 1), 1)
@@ -102,7 +116,7 @@ def main():
     for k in ("igual volumen", "menos errores", "F1"):
         u, a = ajustadas[k]
         f_r, c_r = fila(f"Regla ajustada en 2024-2025, criterio «{k}» (sin IA)", a, real)
-        f_m, c_m = fila(f"Modelo, a igual cantidad de avisos que esa regla", p >= umbral_para(p, c_r["verdes_dados"]), real)
+        f_m, c_m = fila(f"Modelo, a igual cantidad de avisos que esa regla", top(p, c_r["verdes_dados"]), real)
         filas_aj += [f_r, f_m]
         c_aj[k] = (c_r, c_m)
         notas_aj.append(f"- Criterio «{k}» ({texto_umbrales(u)}): el modelo baja los verdes falsos "
@@ -112,13 +126,15 @@ def main():
 
     L = ["# Resultados", "",
          f"Medido en 2026: **{dias} días, {len(X)} horas de trabajo** (06:00 a 18:00) que el modelo nunca vio.",
-         f"Entrenado con {info['horas_entrenamiento']} horas anteriores al {CORTE_PRUEBA}. Umbrales elegidos en 2025, no en 2026.",
+         f"Entrenado con {info['horas_entrenamiento']} horas anteriores al {CORTE_PRUEBA}. Umbrales del modelo (0,375 y cauto) y de las reglas ajustadas elegidos con datos anteriores a 2026.",
+         "Las filas «a igual cantidad de avisos» son una comparación retrospectiva: toman del modelo tantas horas como avisos dio la regla en 2026 (usan la cantidad, no si acertaron). En la operación real manda el umbral fijo 0,375.",
          "Verdad: estación real del aeropuerto Viru Viru (METAR SLVR, Warnes). Pronóstico: Open-Meteo, emitido la víspera.",
          "Matiz: `_previous_day1` es el pronóstico hecho 24 h antes de **cada hora**, no una sola emisión por día; afecta igual a la regla y al modelo.", "",
          f"Horas aptas de verdad en 2026: {int(real.sum())} de {len(X)} ({round(100 * real.mean(), 1)} %).", "",
          "## 1. La decisión completa: ¿esta hora es apta?", "", *cab, f_pers, f_regla, f_m1, f_prud, f_m2, f_u1, f_u2, "",
          "- **Verde falso:** dijo «apta» y no lo era (el producto se lava o hay deriva). Es el error caro.",
          "- **Verde perdido:** dijo «no apta» y sí lo era (se perdió una ventana buena).",
+         nota_pers,
          f"- A igual cantidad de avisos que la regla fija, el modelo baja los verdes falsos {baja(c_regla['verdes_falsos'], c_m1['verdes_falsos'])} % "
          f"({c_regla['verdes_falsos']} → {c_m1['verdes_falsos']}) y los perdidos {baja(c_regla['verdes_perdidos'], c_m1['verdes_perdidos'])} %.",
          f"- A igual cantidad que la regla prudente: verdes falsos {baja(c_prud['verdes_falsos'], c_m2['verdes_falsos'])} % menos "
@@ -130,8 +146,8 @@ def main():
          f"- **Lo que decimos:** {baja(c_regla['verdes_falsos'], c_m1['verdes_falsos'])} % menos verdes falsos contra la regla de manual; "
          f"~{baja(c_aj['igual volumen'][0]['verdes_falsos'], c_aj['igual volumen'][1]['verdes_falsos']):.0f} % contra una regla ajustada "
          "con la misma cantidad de avisos.",
-         "- Con la regla más permisiva (criterio F1) el modelo casi no mejora: cuando se avisa casi todo, "
-         "no hay mucho que corregir.", "",
+         "- Con la regla más permisiva (criterio F1, avisa en ~31 % de las horas) el modelo casi no mejora. "
+         "No sabemos por qué: no está medido.", "",
          "## 2. Condición por condición: ¿quién acierta más?", "",
          "| Condición | Regla fija acierta | Modelo acierta | Diferencia |", "|---|---|---|---|"]
     for k in PIEZAS:
@@ -148,7 +164,7 @@ def main():
     L += [f"Error medio del viento del pronóstico crudo contra la estación: {(v_pron - v_real).abs().mean():.1f} km/h "
           f"(sesgo {(v_pron - v_real).mean():+.1f} km/h, a 2 m).", ""]
 
-    d = pd.DataFrame({"real": real, "regla": cf["apta"], "modelo": p >= umbral_para(p, c_regla["verdes_dados"])})
+    d = pd.DataFrame({"real": real, "regla": cf["apta"], "modelo": top(p, c_regla["verdes_dados"])})
     for n in ("regla", "modelo"):
         d[f"falso_{n}"] = d[n] & ~d["real"]
         d[f"perdido_{n}"] = ~d[n] & d["real"]
@@ -161,7 +177,8 @@ def main():
     lo, hi = np.percentile(bs, [2.5, 97.5])
     L += ["## 2 bis. ¿Es suerte? (a igual cantidad de avisos que la regla fija)", "",
           f"- El modelo da {int(dif_dia.sum())} verdes falsos menos en 2026. Remuestreando los días 5.000 veces, "
-          f"el intervalo del 95 % va de {lo:.0f} a {hi:.0f}: no cruza el cero.",
+          f"el intervalo del 95 % va de {lo:.0f} a {hi:.0f}" + (": no cruza el cero." if lo > 0 or hi < 0 else ": CRUZA el cero (no se puede descartar la suerte).")
+          + " Ojo: el intervalo está condicionado a estas predicciones y trata los días como independientes.",
           f"- Día por día: mejor en {(dif_dia > 0).sum()} días, igual en {(dif_dia == 0).sum()}, peor en {(dif_dia < 0).sum()}.", ""]
     L += ["## 3. Mes por mes (a igual cantidad de avisos que la regla fija): dónde gana y dónde pierde", "",
           "| Mes | Falsos regla | Falsos modelo | Perdidos regla | Perdidos modelo | |", "|---|---|---|---|---|---|"]
