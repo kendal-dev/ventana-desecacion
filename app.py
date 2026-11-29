@@ -55,7 +55,7 @@ T = {
                choque_inv="El modelo ve {n} ({lista}) que la regla fija descarta.",
                franja_de="{dia} · hora por hora", pasado="Pasado mañana · {dia}", pasado_si="mejor ventana de {a} a {b} ({n} h)",
                pasado_no="tampoco hay ventana. {lista}",
-               duda_l="Apta justa (el modelo duda)", gris_l="Sin dato de la estación",
+               duda_l="Apta justa (cuenta como apta; el modelo duda)", donde_r="Dónde se equivocó · regla: {r} · modelo: {m}", ninguna="ninguna", gris_l="Sin dato de la estación",
                tooltip="Tocá o pasá el mouse por una hora para ver el porqué.",
                riesgo_txt="Si aplica en una hora roja arriesga la pasada: Bs {total} ({ha} ha × Bs {costo}). "
                "Bs {costo}/ha es un supuesto de ejemplo, sin fuente pública: cambialo en la barra lateral.",
@@ -123,7 +123,7 @@ T = {
                choque_inv="The model sees {n} ({lista}) that the fixed rule rejects.",
                franja_de="{dia} · hour by hour", pasado="Day after tomorrow · {dia}", pasado_si="best window from {a} to {b} ({n} h)",
                pasado_no="no window either. {lista}",
-               duda_l="Barely suitable (the model hesitates)", gris_l="No station data",
+               duda_l="Barely suitable (counts as suitable; the model hesitates)", donde_r="Where it went wrong · rule: {r} · model: {m}", ninguna="none", gris_l="No station data",
                tooltip="Tap or hover an hour to see why.",
                riesgo_txt="Spraying in a red hour puts the pass at risk: Bs {total} ({ha} ha × Bs {costo}). "
                "Bs {costo}/ha is an example assumption with no public source: set your own cost in the sidebar.",
@@ -588,6 +588,9 @@ with tab_r:
     st.markdown(f'<div class="versus">{tarjetas}</div>', unsafe_allow_html=True)
     if falsos_modelo is not None:
         st.markdown(f"**{t['frase_r'].format(r=cuantas(falsos_regla, 'hm', t), m=falsos_modelo)}**")
+        # Las horas con nombre: las del modelo suelen ser las amarillas («apta justa»), que también cuentan.
+        st.markdown(t["donde_r"].format(r=horas_txt(cf["apta"] & real_no_apta) or t["ninguna"],
+                                        m=horas_txt(decision & real_no_apta) or t["ninguna"]))
     st.caption(t["franjas"])
     st.altair_chart(franja(filas, t), width="stretch")
     leyenda(t, gris=True)
