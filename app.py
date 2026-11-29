@@ -28,7 +28,9 @@ T = {
                bajado="Pronóstico descargado", aviso="Apoyo a la decisión, no una orden. La etiqueta del producto manda. "
                "Al amanecer y al atardecer, con viento menor a 3 km/h, puede haber inversión térmica: no aplicar.",
                fecha="Elegí un día de 2026 (el modelo nunca lo vio)", falsos="Horas marcadas aptas que NO lo eran",
-               horas="horas", idioma="Idioma", hora="Hora", porque="Por qué"),
+               horas="horas", idioma="Idioma", hora="Hora", porque="Por qué",
+               viejo="El pronóstico guardado es de hace {dias} día(s), no de hoy. Tocá «Actualizar pronóstico».",
+               sin_horas="El pronóstico guardado no trae horas de mañana. Tocá «Actualizar pronóstico»."),
     "en": dict(titulo="Burndown spray window · Norte Integrado", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
                ha="Hectares to spray", costo="Cost of one pass per hectare (Bs)", lote="Field",
                manana="Tomorrow", repetir="Replay a real day", medicion="Evaluation",
@@ -39,7 +41,9 @@ T = {
                bajado="Forecast downloaded", aviso="Decision support, not an order. The product label rules. "
                "At dawn and dusk, with wind under 3 km/h, a thermal inversion is possible: do not spray.",
                fecha="Pick a day of 2026 (never seen by the model)", falsos="Hours marked suitable that were NOT",
-               horas="hours", idioma="Language", hora="Hour", porque="Why"),
+               horas="hours", idioma="Language", hora="Hour", porque="Why",
+               viejo="The saved forecast is {dias} day(s) old, not from today. Press «Refresh forecast».",
+               sin_horas="The saved forecast has no hours for tomorrow. Press «Refresh forecast»."),
 }
 
 
@@ -149,11 +153,19 @@ with tab_m:
         except Exception:
             st.warning(t["sin_red"])
     pron, bajado = leer_pronostico()
-    manana = (datetime.strptime(bajado, "%Y-%m-%d %H:%M") + timedelta(days=1)).date()
+    # "Mañana" es la fecha de HOY + 1, no la del archivo guardado (C3).
+    hoy = datetime.now().date()
+    manana = hoy + timedelta(days=1)
+    dia_bajado = datetime.strptime(bajado, "%Y-%m-%d %H:%M").date()
     c_all = condiciones(pron)
     c = del_dia(c_all, manana)
     st.subheader(f"{t['manana']}: {manana.strftime('%d/%m/%Y')}")
     st.caption(f"{t['bajado']}: {bajado}")
+    if dia_bajado != hoy:
+        st.warning(t["viejo"].format(dias=(hoy - dia_bajado).days))
+    if c.empty:
+        st.error(t["sin_horas"])
+        st.stop()
     textos = c.apply(motivo, axis=1)
     filas = [(t["regla"], color_regla(c["apta"]), textos)]
     prob, info = prob_modelo(pron)
