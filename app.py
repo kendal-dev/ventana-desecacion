@@ -62,8 +62,8 @@ T = {
                confianza="<b>¿Cuánto confiar en el verde?</b> En 2026, de cada 100 horas que la regla fija marcó aptas, {r} no lo eran; "
                "con el modelo, {m} (con su umbral fijo de {u}, el que usa esta pantalla · resultados.md §1).",
                hxh="Hora por hora: por qué", c_lluvia="Lluvia próximas 6 h (mm)", c_viento="Viento a 2 m (km/h)",
-               c_dt_help="Diferencia entre la temperatura del aire y la del bulbo húmedo. Menos de 2: la gota no se seca y escurre. "
-               "Más de 10: la gota se evapora antes de llegar a la maleza (INTA Oliveros).",
+               c_dt_help="Diferencia entre la temperatura del aire y la del bulbo húmedo. Rango apto: de 2 a 10 (INTA Oliveros). "
+               "Por qué importa: con muy poco, la gota tarda en secarse; con mucho, se evapora antes de llegar a la maleza.",
                c_p="Modelo: probabilidad de apta (%)",
                tu_decision="Tu decisión (la IA sugiere, vos decidís)", aplico="Aplico", espero="Espero",
                responsable="Quién decide (responsable)", ultimas="Últimas anotaciones del cuaderno",
@@ -130,8 +130,8 @@ T = {
                confianza="<b>How much to trust a green?</b> In 2026, out of every 100 hours the fixed rule marked suitable, {r} were not; "
                "with the model, {m} (with its fixed threshold of {u}, the one this screen uses · resultados.md §1).",
                hxh="Hour by hour: why", c_lluvia="Rain next 6 h (mm)", c_viento="Wind at 2 m (km/h)",
-               c_dt_help="Difference between air temperature and wet-bulb temperature. Under 2: the droplet does not dry and runs off. "
-               "Over 10: the droplet evaporates before reaching the weed (INTA Oliveros).",
+               c_dt_help="Difference between air temperature and wet-bulb temperature. Suitable range: 2 to 10 (INTA Oliveros). "
+               "Why it matters: too low, the droplet is slow to dry; too high, it evaporates before reaching the weed.",
                c_p="Model: probability of suitable (%)",
                tu_decision="Your decision (the AI suggests, you decide)", aplico="I spray", espero="I wait",
                responsable="Who decides (responsible)", ultimas="Latest field notebook entries",
