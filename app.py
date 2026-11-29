@@ -477,15 +477,18 @@ def pestana_manana():
     st.altair_chart(franja(filas, t), width="stretch")
     leyenda(t)
     with st.expander(t["hxh"]):
+        # Un decimal siempre, con coma en español (como el resto de la pantalla).
+        un_dec = lambda serie: [coma(f"{x:.1f}", idioma) for x in serie]
         tabla = pd.DataFrame({t["hora"]: [f"{h.hour:02d}:00" for h in c.index],
-                              t["c_lluvia"]: c["lluvia_6h"].round(1).values,
-                              t["c_viento"]: c["viento_2m"].round(1).values,
-                              "Delta T": c["delta_t"].round(1).values})
+                              t["c_lluvia"]: un_dec(c["lluvia_6h"]),
+                              t["c_viento"]: un_dec(c["viento_2m"]),
+                              "Delta T": un_dec(c["delta_t"])})
         if p is not None:
             tabla[t["c_p"]] = (100 * p["p_apta"]).round().astype(int).values
         tabla[t["regla"]] = [("✔ " if a_ else "✖ ") + m for a_, m in zip(c["apta"], c.apply(motivo_txt, axis=1, t=t))]
         st.dataframe(tabla, hide_index=True, width="stretch", height=36 * (len(tabla) + 1) + 4,
-                     column_config={"Delta T": st.column_config.NumberColumn("Delta T", help=t["c_dt_help"], format="%.1f")})
+                     column_config={"Delta T": st.column_config.TextColumn("Delta T", help=t["c_dt_help"]),
+                                    t["regla"]: st.column_config.TextColumn(t["regla"], width="large")})
 
     # 4. Pasado mañana, si el pronóstico guardado lo trae completo (sirve sin internet).
     pm = manana + timedelta(days=1)
