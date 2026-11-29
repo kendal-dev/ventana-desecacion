@@ -45,6 +45,7 @@ Medido en 332 días y 4.278 horas de trabajo de 2026 que el modelo nunca vio.
   milímetros de un modelo global con el «llovió sí / no» de la estación.
 - Por condición: "6 h sin lluvia" acierta 85,5 % contra 68,4 % de la regla; viento 82,2 % contra 76,5 %.
 - **Dónde pierde:** en enero, marzo y septiembre de 2026 dio más verdes falsos que la regla. Está en la tabla.
+- **¿Y con otra semilla? ¿Qué aprendió la IA?** Con las semillas 1 a 10 la baja de verdes falsos va de 15,3 % a 16,7 % contra la regla fija y de 6,0 % a 7,5 % contra la ajustada ([`robustez.md`](robustez.md)); en qué se fija cada modelo y qué corrige del pronóstico, en [`que_aprendio.md`](que_aprendio.md).
 
 ## Contexto de 25 años: NASA POWER y El Niño (ver `clima_nasa.md`)
 
