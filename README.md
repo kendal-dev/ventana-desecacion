@@ -171,3 +171,8 @@ Por eso cambiamos a una estación real. El historial de commits lo muestra.
 - Corre en una laptop, sin GPU y sin internet. Datos y librerías gratis. Entrenar tarda segundos.
 - Siguiente paso (final nacional): la estación de una cooperativa en el lote, más puntos del Norte
   Integrado y del Este, y validar los umbrales con un agrónomo local.
+
+## Licencia
+
+El código es **MIT** ([LICENSE](LICENSE)). Los datos no: cada fuente tiene sus propias condiciones de uso
+(ver [datos/LEEME.md](datos/LEEME.md)).
