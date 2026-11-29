@@ -26,6 +26,9 @@ T = {
                nino="Años de El Niño, nov-dic", nina="Años de La Niña, nov-dic", horas_dia="horas aptas por día",
                limite="Indicio, no prueba: 25 años, pocos por fase. POWER es reanálisis (celda de ~55 × 65 km), no el lote: sirve para comparar años y meses, no para decidir la hora.",
                sin_nasa="Todavía no se corrió `clima_nasa.py`.",
+               c_concl="2026 es año de El Niño (ONI ASO 2026: {oni}, NOAA CPC · «El Niño Advisory», 12/11/2026). "
+               "En los años de El Niño, noviembre y diciembre tuvieron en promedio menos horas aptas por día que en La Niña: "
+               "{nino} contra {nina}. La diferencia no llega a ser significativa (Mann-Whitney p = {p}).",
                apta="Apta", noapta="No apta", duda="Dudosa", regla="Regla fija (sin IA)", modelo="Modelo local (IA)",
                paso="Lo que midió la estación", mejor="Mejor ventana", sin_ventana="Mañana no hay ninguna ventana apta: conviene esperar.",
                riesgo="Si aplica en una hora roja arriesga", anotar="Anotar en el cuaderno de campo",
@@ -89,6 +92,9 @@ T = {
                nino="El Niño years, Nov-Dec", nina="La Niña years, Nov-Dec", horas_dia="suitable hours per day",
                limite="A hint, not proof: 25 years, few per phase. POWER is a reanalysis (~55 × 65 km cell), not the field: good to compare years and months, not to pick the hour.",
                sin_nasa="`clima_nasa.py` has not been run yet.",
+               c_concl="2026 is an El Niño year (ONI ASO 2026: {oni}, NOAA CPC · «El Niño Advisory», 12/11/2026). "
+               "In El Niño years, November and December had fewer suitable hours per day on average than in La Niña years: "
+               "{nino} vs {nina}. The difference is not statistically significant (Mann-Whitney p = {p}).",
                apta="Suitable", noapta="Not suitable", duda="Uncertain", regla="Fixed rule (no AI)", modelo="Local model (AI)",
                paso="What the station measured", mejor="Best window", sin_ventana="No suitable window tomorrow: better to wait.",
                riesgo="Spraying in a red hour puts at risk", anotar="Save to field notebook",
@@ -620,16 +626,23 @@ with tab_c:
         pct = re.search(rf"^\| {mes} \| ([\d,]+) %", texto, re.M)
         fase = {f: re.search(rf"^\| {f} \| [^|]+ \| ([\d,]+) \|", texto, re.M) for f in ("La Niña", re.escape("El Niño + fuerte (ONI ≥ +0,5)"))}
         oni = re.search(r"ASO 2026: ([+\-][\d,]+)", texto)
-        a, b, c = st.columns(3)
-        if pct:
-            a.metric(t["mes_aptas"].format(mes=t["meses"][n_mes]), f"{coma(pct.group(1).replace(',', '.'), idioma)} %", t["mes_txt"], delta_color="off")
+        pv = re.search(r"Mann-Whitney p = ([\d,]+)", texto)
+        n_ = lambda m: coma(m.group(1).replace(",", "."), idioma)   # "2,8" en el archivo → 2,8 / 2.8
         vals = list(fase.values())
+        # Las mismas tarjetas que Medición (st.metric ponía una flecha ↑ que parecía decir «subió»).
+        cards = ""
+        if pct:
+            cards += (f'<div><div class="lbl">{t["mes_aptas"].format(mes=t["meses"][n_mes])}</div>'
+                      f'<div class="n">{n_(pct)} %</div><div class="sub">{t["mes_txt"]}</div></div>')
         if vals[0]:
-            b.metric(t["nina"], coma(vals[0].group(1).replace(",", "."), idioma), t["horas_dia"], delta_color="off")
+            cards += (f'<div class="gana"><div class="lbl">{t["nina"]}</div><div class="n">{n_(vals[0])}</div>'
+                      f'<div class="sub">{t["horas_dia"]}</div></div>')
         if vals[1]:
-            c.metric(t["nino"], coma(vals[1].group(1).replace(",", "."), idioma), t["horas_dia"], delta_color="off")
-        if oni:
-            st.warning(f"ONI ASO 2026 = {coma(oni.group(1).replace(',', '.'), idioma)} (NOAA CPC) · El Niño Advisory, 12/11/2026")
+            cards += (f'<div class="pierde"><div class="lbl">{t["nino"]}</div><div class="n">{n_(vals[1])}</div>'
+                      f'<div class="sub">{t["horas_dia"]}</div></div>')
+        st.markdown(f'<div class="versus medida">{cards}</div>', unsafe_allow_html=True)
+        if oni and all(vals) and pv:
+            st.markdown(f"**{t['c_concl'].format(oni=n_(oni), nino=n_(vals[1]), nina=n_(vals[0]), p=n_(pv))}**")
         st.caption(t["limite"])
         with st.expander(t["c_detalle"]):
             if t["c_nota"]:
