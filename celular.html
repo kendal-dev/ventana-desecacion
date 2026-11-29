@@ -58,6 +58,7 @@ textarea{min-height:64px}
     <div class="err oculto" id="errK"></div>
   </div>
 
+  <div class="err oculto" id="sinLaptop">📡 Sin conexión con la laptop. Revisá que el celular siga en la red de la laptop y que <b>celular.py</b> esté abierto. Se reconecta solo.</div>
   <div id="paso2" class="oculto">
     <div class="caja" style="text-align:center">
       <div class="fila" style="margin-bottom:6px">
@@ -117,14 +118,23 @@ async function post(url, cuerpo, tipo) {
 $("entrar").onclick = async () => {
   K = $("k").value.trim();
   try { await post("/api/entrar", JSON.stringify({k: K})); localStorage.setItem("ventana_k", K);
-        $("paso1").classList.add("oculto"); $("paso2").classList.remove("oculto"); latir(); setInterval(latir, 4000); }
+        $("paso1").classList.add("oculto"); $("paso2").classList.remove("oculto"); latir(); if (!window._latido) window._latido = setInterval(latir, 4000); }
   catch (e) { $("errK").textContent = e.message; $("errK").classList.remove("oculto"); }
 };
 if (K) $("entrar").click();
 
 // La laptop muestra en vivo que el celular está conectado y cuándo graba.
-function latir(fase) { fetch("/api/latido", {method: "POST", headers: {"Content-Type": "application/json"},
-  body: JSON.stringify({k: K, fase: fase || ""})}).catch(() => {}); }
+let fallos = 0;
+function latir(fase) {
+  fetch("/api/latido", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({k: K, fase: fase || ""})})
+    .then(r => {
+      if (r.status === 403) {   // celular.py se reinició: el código cambió
+        $("paso2").classList.add("oculto"); $("paso1").classList.remove("oculto"); $("k").value = "";
+        $("errK").textContent = "La laptop se reinició: poné el código nuevo que muestra."; $("errK").classList.remove("oculto"); return;
+      }
+      if (!r.ok) throw new Error(r.status); fallos = 0; $("sinLaptop").classList.add("oculto"); })
+    .catch(() => { if (++fallos >= 2) $("sinLaptop").classList.remove("oculto"); });
+}
 function esperando(txt) { $("estado").innerHTML = '<span class="spin"></span>' + txt; }
 async function mandarAudio(blob) {
   esperando("La laptop está escuchando…");

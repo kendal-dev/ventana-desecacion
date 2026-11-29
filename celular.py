@@ -36,7 +36,8 @@ sys.path.insert(0, str(AQUI))
 import voz  # noqa: E402
 from regla import DATOS, HORA_DESDE, HORA_HASTA, condiciones  # noqa: E402
 
-PUERTO_HTTP, PUERTO_HTTPS = 8600, 8601
+PUERTO_HTTP = int(os.environ.get("CELULAR_PUERTO", "8600"))   # https va en el siguiente (8601)
+PUERTO_HTTPS = PUERTO_HTTP + 1
 CODIGO = os.environ.get("CELULAR_CODIGO") or f"{secrets.randbelow(10000):04d}"
 CAMPOS = ["anotado", "fecha_aplicacion", "lote", "producto", "hectareas", "costo_ha_bs", "ventana", "horas_aptas",
           "pronostico_de", "decision_humana", "responsable", "nota", "entrada"]   # las mismas columnas que app.py
@@ -52,6 +53,7 @@ T = {
                confianza="Con el umbral de esta pantalla, el 45,7 % de los avisos del modelo en 2026 fueron falsos: el verde orienta, decide la persona.",
                no_entendi="No entendí. Probá: «¿A qué hora aplico mañana?» o «Apliqué en el lote 4 de 7 a 10».",
                sin_horas="El pronóstico guardado no trae horas de ese día.",
+               sin_pron="No se pudo leer el pronóstico guardado: no hay recomendación. Usá la pantalla de la laptop.",
                w=["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]),
     "en": dict(manana="Tomorrow", pasado="Day after tomorrow", aplica="Spray from {a} to {b}", espera="Wait: no suitable hour",
                horas="{n} suitable hours in a row", falla="What the forecast shows: {lista}", de_h="{k} of {n} h",
@@ -63,6 +65,7 @@ T = {
                confianza="With this screen's threshold, 45.7 % of the model's 2026 alerts were false: green guides, the person decides.",
                no_entendi="I did not understand. Try: «What time do I spray tomorrow?» or «I sprayed field 4 from 7 to 10».",
                sin_horas="The saved forecast has no hours for that day.",
+               sin_pron="The saved forecast could not be read: no recommendation. Use the laptop screen.",
                w=["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]),
 }
 CONDS = (("m_lluvia", "ok_lluvia"), ("m_viento", "ok_viento"), ("m_dt", "ok_delta_t"))
@@ -198,9 +201,17 @@ def responder(texto, idioma="es", ha=80, costo=150, hoy=None):
     """Texto (ya corregido por la persona) -> lo que muestra el celular."""
     idioma = "en" if idioma == "en" else "es"
     t, q = T[idioma], voz.interpretar(texto, idioma)
+    if hoy is None and os.environ.get("CELULAR_HOY"):   # solo las pruebas fijan el día
+        hoy = datetime.strptime(os.environ["CELULAR_HOY"], "%Y-%m-%d").date()
     hoy = hoy or datetime.now().date()
     manana = hoy + timedelta(days=1)
     out = dict(tipo=q["tipo"], texto=texto)
+    if q["tipo"] in ("pregunta_manana", "por_que", "pregunta_pasado"):
+        try:
+            _pronostico()
+        except Exception:   # archivo ausente, JSON roto o columnas que faltan: avisar, nunca inventar
+            out["tarjeta"] = dict(clase="t-gris", dia="⚠️", que=t["sin_pron"], dets=[])
+            return out
     if q["tipo"] in ("pregunta_manana", "por_que"):
         out["tarjeta"] = veredicto(manana, idioma, hoy)
         if q["tipo"] == "por_que" or out["tarjeta"]["clase"] == "t-ok":
@@ -321,7 +332,10 @@ def crear_app():
         a = j.get("anotacion") or {}
         if a.get("decision_humana") not in ("aplico", "espero"):
             raise HTTPException(400, "falta la decisión")
-        _, bajado = _pronostico()
+        try:
+            _, bajado = _pronostico()
+        except Exception:
+            bajado = ""
         fila = dict(anotado=datetime.now().strftime("%Y-%m-%d %H:%M"), producto="glifosato (desecante de presiembra)",
                     pronostico_de=bajado, responsable=(j.get("responsable") or "").strip() or "sin nombre",
                     entrada=j.get("entrada") or "voz (celular)",
@@ -366,8 +380,9 @@ def certificado():
 def main():
     import uvicorn
     app = crear_app()
-    print("Cargando Whisper…", flush=True)
-    voz.cargar_modelo()
+    if not os.environ.get("CELULAR_SIN_WHISPER"):   # las pruebas lo cargan recién al primer audio
+        print("Cargando Whisper…", flush=True)
+        voz.cargar_modelo()
     _modelo()
     ips = ips_locales()
     print("\n" + "=" * 60)
@@ -380,7 +395,7 @@ def main():
     print("=" * 60 + "\n", flush=True)
     estado(fase="esperando", ips=[ip for ip in ips if not ip.startswith("172.")] or ips)
     threading.Thread(target=_pulso, daemon=True).start()
-    cert = certificado()
+    cert = None if os.environ.get("CELULAR_SIN_HTTPS") else certificado()
     if cert:
         s = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=PUERTO_HTTPS, ssl_certfile=cert[0], ssl_keyfile=cert[1],
                                           log_level="warning"))

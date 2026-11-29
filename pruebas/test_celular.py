@@ -49,6 +49,14 @@ class Responder(unittest.TestCase):
         self.assertEqual(r["anotacion"]["ventana"], "07:00-10:00")
         self.assertEqual(r["anotacion"]["hectareas"], 60)
 
+    def test_pronostico_danado_avisa_sin_inventar(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "pronostico.json").write_text("{roto", encoding="utf-8")
+            with mock.patch.object(celular, "DATOS", Path(d)):
+                r = celular.responder("¿A qué hora aplico mañana?", hoy=HOY)
+        self.assertEqual(r["tarjeta"]["clase"], "t-gris")
+        self.assertIn("no hay recomendación", r["tarjeta"]["que"])
+
     def test_ingles_y_no_entendi(self):
         self.assertIn("Wait", celular.responder("What time do I spray tomorrow?", "en", hoy=HOY)["tarjeta"]["que"])
         self.assertEqual(celular.responder("hola qué tal", hoy=HOY)["tipo"], "no_entendi")
