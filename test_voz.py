@@ -53,14 +53,22 @@ def probar_interpretar():
 
 
 def bloquear_red():
-    """Desde acá, cualquier conexión de red falla: si Whisper quisiera bajar algo, la prueba se cae."""
+    """Mientras dura, cualquier conexión de red falla: si Whisper quisiera bajar algo, la prueba se cae.
+
+    Devuelve con qué devolver la red (AppTest la necesita después: asyncio usa un socket local en Windows).
+    """
     import socket
+    antes = (socket.socket.connect, socket.create_connection, socket.getaddrinfo)
 
     def sin_red(*a, **k):
         raise OSError("red bloqueada por test_voz.py")
     socket.socket.connect = sin_red
     socket.create_connection = sin_red
     socket.getaddrinfo = sin_red
+
+    def devolver():
+        socket.socket.connect, socket.create_connection, socket.getaddrinfo = antes
+    return devolver
 
 
 def wav_de_windows(frase, destino):
@@ -95,19 +103,22 @@ def prueba_de_humo():
                  + b"data" + struct.pack("<I", len(x)) + x)
     frases.append((frases[0][0] + " (formato de st.audio_input)", frases[0][1]))
     audios.append((navegador, len(x) / 32000))
-    bloquear_red()
-    t0 = time.perf_counter()
-    voz.cargar_modelo()
-    print(f"\nWhisper «{voz.MODELO}» cargado en {time.perf_counter() - t0:.1f} s (CPU, int8, red bloqueada)")
-    todo_ok = True
-    for (frase, tipo), (wav, dura) in zip(frases, audios):
-        texto, seg = voz.transcribir(wav, "en")
-        r = voz.interpretar(texto, "en")
-        ok = r["tipo"] == tipo
-        todo_ok &= ok
-        print(f"{'OK ' if ok else 'MAL'} dijo: «{frase}» ({dura:.1f} s de audio)\n"
-              f"    entendió: «{texto}» en {seg:.1f} s · tipo {r['tipo']}"
-              + (f" · lote {r['lote']} · {r['hectareas']} ha · de {r['desde']} a {r['hasta']}" if r["tipo"] == "anotacion" else ""))
+    devolver_red = bloquear_red()
+    try:
+        t0 = time.perf_counter()
+        voz.cargar_modelo()
+        print(f"\nWhisper «{voz.MODELO}» cargado en {time.perf_counter() - t0:.1f} s (CPU, int8, red bloqueada)")
+        todo_ok = True
+        for (frase, tipo), (wav, dura) in zip(frases, audios):
+            texto, seg = voz.transcribir(wav, "en")
+            r = voz.interpretar(texto, "en")
+            ok = r["tipo"] == tipo
+            todo_ok &= ok
+            print(f"{'OK ' if ok else 'MAL'} dijo: «{frase}» ({dura:.1f} s de audio)\n"
+                  f"    entendió: «{texto}» en {seg:.1f} s · tipo {r['tipo']}"
+                  + (f" · lote {r['lote']} · {r['hectareas']} ha · de {r['desde']} a {r['hasta']}" if r["tipo"] == "anotacion" else ""))
+    finally:
+        devolver_red()
     return todo_ok
 
 
@@ -193,8 +204,8 @@ def prueba_app():
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     bien = probar_interpretar()
+    if "--app" in sys.argv:   # antes que --humo: así «no carga Whisper al abrir» se mide con el proceso limpio
+        bien &= prueba_app()
     if "--humo" in sys.argv:
         bien &= prueba_de_humo()
-    if "--app" in sys.argv:
-        bien &= prueba_app()
     sys.exit(0 if bien else 1)
