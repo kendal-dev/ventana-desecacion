@@ -1,6 +1,6 @@
 {
  "umbral": 0.375,
- "umbral_cauto": 0.467,
+ "umbral_cauto": 0.466,
  "entrenado_hasta": "2026-01-01",
  "horas_entrenamiento": 9161,
  "rasgos": [

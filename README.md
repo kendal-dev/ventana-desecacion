@@ -21,24 +21,29 @@ Una hora es **apta** si la estación no reporta lluvia en las 6 h siguientes, el
 | Enfoque | Verdes dados | Verdes falsos | Verdes perdidos |
 |---|---|---|---|
 | Regla fija, sin IA (pronóstico + umbrales, lo que ya existe) | 892 | 485 (54 %) | 263 |
-| Modelo local, con IA, a igual cantidad de avisos | 892 | 405 (45 %) | 183 |
+| Modelo local, con IA, a igual cantidad de avisos | 892 | 406 (46 %) | 184 |
 | Regla con umbrales ajustados en 2024-2025, sin IA (lluvia < 2 mm, viento 1-11, Delta T 3-10) | 918 | 452 (49 %) | 204 |
-| Modelo local, con IA, a igual cantidad de avisos que esa regla | 918 | 422 (46 %) | 174 |
+| Modelo local, con IA, a igual cantidad de avisos que esa regla | 918 | 420 (46 %) | 172 |
+
+Medido en 332 días y 4.278 horas de trabajo de 2026 que el modelo nunca vio.
 
 - Con la regla fija, **más de la mitad de las horas "aptas" no lo eran** en la estación real.
-- **Dos números, los dos ciertos:** contra la regla de manual el modelo baja los verdes falsos **16,5 %**
-  (y los perdidos 30,4 %). Contra una regla sin IA con umbrales ajustados en 2024-2025 la ventaja es
-  **~7 %** (6,6 % en falsos, 14,7 % en perdidos). Los umbrales de esa regla se eligieron sin mirar 2026.
-- Si la regla se ajusta con otro criterio la ventaja cambia: 6,7 % («menos errores») y 0,5 % (F1, una regla
+- **Dos números, los dos ciertos:** contra la regla de manual el modelo baja los verdes falsos **16,3 %**
+  (y los perdidos 30,0 %). Contra una regla sin IA con umbrales ajustados en 2024-2025 la ventaja es
+  **~7 %** (7,1 % en falsos, 15,7 % en perdidos). Los umbrales de esa regla se eligieron sin mirar 2026.
+- Si la regla se ajusta con otro criterio la ventaja cambia: 7,8 % («menos errores») y 0,9 % (F1, una regla
   más permisiva). Las tres están en `resultados.md`, sección 1 bis.
-- Contra una regla más dura (9 h sin lluvia, viento 4-11): 19,2 % menos verdes falsos.
-- **¿Es suerte?** Remuestreando los días 5.000 veces, la baja de 80 verdes falsos tiene un intervalo del 95 %
-  de 17 a 140: no cruza el cero. Día por día: mejor en 96, igual en 188, peor en 48.
-- **Persistencia** («mañana igual que hoy a esta hora», con la estación): 659 avisos, 476 falsos (72 %),
+- «A igual cantidad de avisos» es una comparación retrospectiva: el modelo da exactamente tantos avisos como
+  la regla. En la operación real manda su umbral fijo (0,375, elegido en 2025): 906 avisos, 414 falsos.
+- Contra una regla más dura (9 h sin lluvia, viento 4-11): 19,6 % menos verdes falsos.
+- **¿Es suerte?** Remuestreando los días 5.000 veces, la baja de 79 verdes falsos tiene un intervalo del 95 %
+  de 16 a 139: no cruza el cero (condicionado a estas predicciones). Día por día: mejor en 97, igual en 188,
+  peor en 47.
+- **Persistencia** («mañana igual que hoy a esta hora», con la estación): 658 avisos, 475 falsos (72 %),
   487 perdidos. La regla y el modelo le ganan lejos.
-- En «6 h sin lluvia» la regla fija (68,5 %) queda **por debajo** de decir siempre «no llueve» (82,9 %): compara
+- En «6 h sin lluvia» la regla fija (68,4 %) queda **por debajo** de decir siempre «no llueve» (82,7 %): compara
   milímetros de un modelo global con el «llovió sí / no» de la estación.
-- Por condición: "6 h sin lluvia" acierta 86,0 % contra 68,5 % de la regla; viento 82,0 % contra 76,3 %.
+- Por condición: "6 h sin lluvia" acierta 85,5 % contra 68,4 % de la regla; viento 82,2 % contra 76,5 %.
 - **Dónde pierde:** en enero, marzo y septiembre de 2026 dio más verdes falsos que la regla. Está en la tabla.
 
 ## Cómo funciona
@@ -71,6 +76,9 @@ streamlit run app.py       # pantalla
 - **Umbrales:** viento 3-12 km/h y Delta T 2-10 (INTA Pergamino, INTA Oliveros); 6 h sin lluvia (etiqueta
   del glifosato). Son guías argentinas: no hallamos una boliviana. Se pueden cambiar en `regla.py`.
 - **Viento:** la estación y el pronóstico lo dan a 10 m; se pasa a 2 m con FAO-56 (× 0,748).
+- **Limpieza de la estación:** una hora tiene lluvia si cualquier reporte de esa hora (de rutina o especial)
+  la trae. La lluvia «en la vecindad» (VCSH, VCTS) cuenta como lluvia: es un **criterio prudente** del equipo.
+  Se borran 2 vientos imposibles (132 y 136 nudos). Se rehace sin internet con `python bajar_datos.py verdad`.
 - **El costo no lo inventamos:** lo escribe el usuario. No hay cifra pública de una pasada en Santa Cruz.
 - **Decide la persona:** la pantalla da una recomendación y el porqué; la etiqueta del producto manda.
 - **Límites:** una sola estación (aeropuerto, a unos 35 km de Montero); el METAR da lluvia "sí/no", sin
