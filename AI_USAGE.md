@@ -26,5 +26,8 @@ Declaración pedida por las reglas del evento.
   decidió:** voz solo para entrar (preguntar o dictar el cuaderno), sin modelo de lenguaje, con el texto
   corregible y el cuaderno guardado solo al confirmar. **La IA** (Claude Code, Opus 5.5) escribió los 12 casos
   de `casos_voz.md` antes del código, `voz.py`, `test_voz.py` y la sección de voz de `app.py`.
+- **Voz desde el celular (29/11, ~14:00):** idea de Daniel: que el celular grabe en el lote, mande el audio por
+  wifi y la laptop lo procese sin internet. **La IA** (Claude Code, Opus 5.5) escribió `celular.py`,
+  `celular.html` y `pruebas/test_celular.py`; reutiliza `voz.py`, la regla y el modelo, sin cambiar sus decisiones.
 - **Librerías de código abierto:** pandas, numpy, LightGBM, Streamlit, Altair, requests, faster-whisper
   (con el modelo Whisper «small»).

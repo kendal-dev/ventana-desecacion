@@ -126,6 +126,24 @@ Un jurado nos sugirió el 29/11 (~11:40) agregar voz con modelos locales. En la 
 - Los 12 casos se escribieron antes del código (`casos_voz.md`): pasan 12 de 12. Se apaga con `VOZ = False`
   arriba de `app.py`.
 
+### Desde el celular, por wifi y sin internet (`celular.py`)
+
+Idea del equipo (Daniel, 29/11 ~14:00): el productor pregunta o dicta desde el lote con su celular y la laptop
+hace el trabajo. `python celular.py` abre una página para el celular en la red local (mejor: el punto de acceso de
+la propia laptop) y muestra un código de 4 cifras.
+
+- **El celular graba y manda el audio:** por `https://IP:8601` graba desde la página (certificado propio: el
+  celular avisa una vez que no es seguro); por `http://IP:8600` usa la grabadora del teléfono y sube el archivo.
+- **La laptop procesa:** el mismo Whisper, el mismo `voz.interpretar` y el mismo modelo que la pantalla, con el
+  pronóstico guardado. Devuelve al celular la tarjeta («Esperá» o «Aplicá de… a…»), lo que entendió para
+  corregirlo y, si fue un dictado, la anotación precargada.
+- **El cuaderno:** se guarda en el mismo `cuaderno.csv` solo cuando la persona toca «Confirmar» en el celular
+  (`entrada` = «voz (celular)»). Escribe en un archivo temporal y reemplaza al final.
+- **Sin internet y sin guardar audio:** el audio se procesa en memoria. Sin el código no responde. El
+  certificado y su llave se crean en `.celular/`, fuera de Git.
+- 8 pruebas en `pruebas/test_celular.py` (la respuesta igual a la pantalla, audio m4a y webm, el cuaderno).
+  No probamos todavía un wifi de evento con aislamiento entre equipos: por eso el punto de acceso de la laptop.
+
 ## Pruebas
 
 ```
