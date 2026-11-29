@@ -3,6 +3,7 @@
 Medido en 2026: **332 días, 4280 horas de trabajo** (06:00 a 18:00) que el modelo nunca vio.
 Entrenado con 9161 horas anteriores al 2026-01-01. Umbrales elegidos en 2025, no en 2026.
 Verdad: estación real del aeropuerto Viru Viru (METAR SLVR, Warnes). Pronóstico: Open-Meteo, emitido la víspera.
+Matiz: `_previous_day1` es el pronóstico hecho 24 h antes de **cada hora**, no una sola emisión por día; afecta igual a la regla y al modelo.
 
 Horas aptas de verdad en 2026: 670 de 4280 (15.7 %).
 
@@ -10,16 +11,17 @@ Horas aptas de verdad en 2026: 670 de 4280 (15.7 %).
 
 | Enfoque | Verdes dados | Verdes falsos | % de sus verdes que eran falsos | Verdes perdidos | % de las aptas que perdió |
 |---|---|---|---|---|---|
+| Persistencia: mañana igual que hoy a la misma hora (estación, sin IA) | 659 | 476 | 72.2 % | 487 | 72.7 % |
 | Regla fija (sin IA) | 892 | 485 | 54.4 % | 263 | 39.3 % |
-| Modelo, mismos verdes que la regla fija | 892 | 405 | 45.4 % | 183 | 27.3 % |
+| Modelo, a igual cantidad de avisos que la regla fija | 892 | 405 | 45.4 % | 183 | 27.3 % |
 | Regla prudente (sin IA) | 646 | 323 | 50.0 % | 347 | 51.8 % |
-| Modelo, mismos verdes que la regla prudente | 646 | 261 | 40.4 % | 285 | 42.5 % |
+| Modelo, a igual cantidad de avisos que la regla prudente | 646 | 261 | 40.4 % | 285 | 42.5 % |
 | Modelo, umbral 0.375 (elegido en 2025) | 907 | 414 | 45.6 % | 177 | 26.4 % |
 | Modelo, umbral cauto 0.467 (elegido en 2025) | 644 | 259 | 40.2 % | 285 | 42.5 % |
 
 - **Verde falso:** dijo «apta» y no lo era (el producto se lava o hay deriva). Es el error caro.
 - **Verde perdido:** dijo «no apta» y sí lo era (se perdió una ventana buena).
-- A igual cantidad de verdes que la regla fija, el modelo baja los verdes falsos 16.5 % (485 → 405) y los perdidos 30.4 %.
+- A igual cantidad de avisos que la regla fija, el modelo baja los verdes falsos 16.5 % (485 → 405) y los perdidos 30.4 %.
 - A igual cantidad que la regla prudente: verdes falsos 19.2 % menos (323 → 261).
 
 ## 1 bis. La línea base que más duele: la regla con umbrales ajustados (sin IA)
@@ -52,9 +54,16 @@ Los umbrales se buscaron en una grilla **solo con 2024-2025**; 2026 no se miró 
 
 Referencia tonta (decir siempre lo más común): 6 h sin lluvia 82.9 % · Viento entre 3 y 12 km/h 69.0 % · Delta T entre 2 y 10 68.0 %.
 
+- En «6 h sin lluvia» la regla fija queda **por debajo** de decir siempre «no llueve». No es un error de cuenta: compara los milímetros de un modelo global con el «llovió sí / no» de una estación. Explicación probable (sin medir): el modelo global pronostica lloviznas que la estación no reporta. El modelo local aprende esa diferencia.
+
 Error medio del viento del pronóstico crudo contra la estación: 3.6 km/h (sesgo -2.1 km/h, a 2 m).
 
-## 3. Mes por mes (mismos verdes que la regla fija): dónde gana y dónde pierde
+## 2 bis. ¿Es suerte? (a igual cantidad de avisos que la regla fija)
+
+- El modelo da 80 verdes falsos menos en 2026. Remuestreando los días 5.000 veces, el intervalo del 95 % va de 17 a 140: no cruza el cero.
+- Día por día: mejor en 96 días, igual en 188, peor en 48.
+
+## 3. Mes por mes (a igual cantidad de avisos que la regla fija): dónde gana y dónde pierde
 
 | Mes | Falsos regla | Falsos modelo | Perdidos regla | Perdidos modelo | |
 |---|---|---|---|---|---|

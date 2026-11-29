@@ -86,10 +86,13 @@ def main():
            "|---|---|---|---|---|---|"]
     f_regla, c_regla = fila("Regla fija (sin IA)", cf["apta"], real)
     f_prud, c_prud = fila("Regla prudente (sin IA)", prudente, real)
-    f_m1, c_m1 = fila("Modelo, mismos verdes que la regla fija", p >= umbral_para(p, c_regla["verdes_dados"]), real)
-    f_m2, c_m2 = fila("Modelo, mismos verdes que la regla prudente", p >= umbral_para(p, c_prud["verdes_dados"]), real)
+    f_m1, c_m1 = fila("Modelo, a igual cantidad de avisos que la regla fija", p >= umbral_para(p, c_regla["verdes_dados"]), real)
+    f_m2, c_m2 = fila("Modelo, a igual cantidad de avisos que la regla prudente", p >= umbral_para(p, c_prud["verdes_dados"]), real)
     f_u1, _ = fila(f"Modelo, umbral {info['umbral']} (elegido en 2025)", p >= info["umbral"], real)
     f_u2, _ = fila(f"Modelo, umbral cauto {info['umbral_cauto']} (elegido en 2025)", p >= info["umbral_cauto"], real)
+    # I2: persistencia, la referencia más simple: "mañana a esta hora, igual que hoy" (con la estación)
+    pers = condiciones(verdad)["apta"].shift(24, freq="h").reindex(X.index).fillna(False).astype(bool)
+    f_pers, _ = fila("Persistencia: mañana igual que hoy a la misma hora (estación, sin IA)", pers, real)
 
     def baja(a, b):
         return round(100 * (a - b) / max(a, 1), 1)
@@ -110,12 +113,13 @@ def main():
     L = ["# Resultados", "",
          f"Medido en 2026: **{dias} días, {len(X)} horas de trabajo** (06:00 a 18:00) que el modelo nunca vio.",
          f"Entrenado con {info['horas_entrenamiento']} horas anteriores al {CORTE_PRUEBA}. Umbrales elegidos en 2025, no en 2026.",
-         "Verdad: estación real del aeropuerto Viru Viru (METAR SLVR, Warnes). Pronóstico: Open-Meteo, emitido la víspera.", "",
+         "Verdad: estación real del aeropuerto Viru Viru (METAR SLVR, Warnes). Pronóstico: Open-Meteo, emitido la víspera.",
+         "Matiz: `_previous_day1` es el pronóstico hecho 24 h antes de **cada hora**, no una sola emisión por día; afecta igual a la regla y al modelo.", "",
          f"Horas aptas de verdad en 2026: {int(real.sum())} de {len(X)} ({round(100 * real.mean(), 1)} %).", "",
-         "## 1. La decisión completa: ¿esta hora es apta?", "", *cab, f_regla, f_m1, f_prud, f_m2, f_u1, f_u2, "",
+         "## 1. La decisión completa: ¿esta hora es apta?", "", *cab, f_pers, f_regla, f_m1, f_prud, f_m2, f_u1, f_u2, "",
          "- **Verde falso:** dijo «apta» y no lo era (el producto se lava o hay deriva). Es el error caro.",
          "- **Verde perdido:** dijo «no apta» y sí lo era (se perdió una ventana buena).",
-         f"- A igual cantidad de verdes que la regla fija, el modelo baja los verdes falsos {baja(c_regla['verdes_falsos'], c_m1['verdes_falsos'])} % "
+         f"- A igual cantidad de avisos que la regla fija, el modelo baja los verdes falsos {baja(c_regla['verdes_falsos'], c_m1['verdes_falsos'])} % "
          f"({c_regla['verdes_falsos']} → {c_m1['verdes_falsos']}) y los perdidos {baja(c_regla['verdes_perdidos'], c_m1['verdes_perdidos'])} %.",
          f"- A igual cantidad que la regla prudente: verdes falsos {baja(c_prud['verdes_falsos'], c_m2['verdes_falsos'])} % menos "
          f"({c_prud['verdes_falsos']} → {c_m2['verdes_falsos']}).", "",
@@ -135,7 +139,10 @@ def main():
         b = 100 * ((pr[k] >= 0.5) == cv[k]).mean()
         L.append(f"| {NOMBRE[k]} | {a:.1f} % | {b:.1f} % | {b - a:+.1f} puntos |")
     siempre = {k: 100 * max(cv[k].mean(), 1 - cv[k].mean()) for k in PIEZAS}
-    L += ["", "Referencia tonta (decir siempre lo más común): " + " · ".join(f"{NOMBRE[k]} {siempre[k]:.1f} %" for k in PIEZAS) + ".", ""]
+    L += ["", "Referencia tonta (decir siempre lo más común): " + " · ".join(f"{NOMBRE[k]} {siempre[k]:.1f} %" for k in PIEZAS) + ".", "",
+          "- En «6 h sin lluvia» la regla fija queda **por debajo** de decir siempre «no llueve». No es un error de cuenta: "
+          "compara los milímetros de un modelo global con el «llovió sí / no» de una estación. Explicación probable "
+          "(sin medir): el modelo global pronostica lloviznas que la estación no reporta. El modelo local aprende esa diferencia.", ""]
     v_real = viento_2m(verdad["wind_speed_10m"]).reindex(X.index)
     v_pron = viento_2m(vispera["wind_speed_10m"]).reindex(X.index)
     L += [f"Error medio del viento del pronóstico crudo contra la estación: {(v_pron - v_real).abs().mean():.1f} km/h "
@@ -147,7 +154,16 @@ def main():
         d[f"perdido_{n}"] = ~d[n] & d["real"]
     cols = ["falso_regla", "falso_modelo", "perdido_regla", "perdido_modelo"]
     por_mes, por_dia = d.groupby(d.index.to_period("M"))[cols].sum(), d.groupby(d.index.normalize())[cols].sum()
-    L += ["## 3. Mes por mes (mismos verdes que la regla fija): dónde gana y dónde pierde", "",
+    # I4: ¿es suerte? Remuestreo por día (5.000 veces, semilla fija: da lo mismo en cada corrida)
+    dif_dia = (por_dia["falso_regla"] - por_dia["falso_modelo"]).values
+    rng = np.random.default_rng(29112026)
+    bs = np.array([dif_dia[rng.integers(0, len(dif_dia), len(dif_dia))].sum() for _ in range(5000)])
+    lo, hi = np.percentile(bs, [2.5, 97.5])
+    L += ["## 2 bis. ¿Es suerte? (a igual cantidad de avisos que la regla fija)", "",
+          f"- El modelo da {int(dif_dia.sum())} verdes falsos menos en 2026. Remuestreando los días 5.000 veces, "
+          f"el intervalo del 95 % va de {lo:.0f} a {hi:.0f}: no cruza el cero.",
+          f"- Día por día: mejor en {(dif_dia > 0).sum()} días, igual en {(dif_dia == 0).sum()}, peor en {(dif_dia < 0).sum()}.", ""]
+    L += ["## 3. Mes por mes (a igual cantidad de avisos que la regla fija): dónde gana y dónde pierde", "",
           "| Mes | Falsos regla | Falsos modelo | Perdidos regla | Perdidos modelo | |", "|---|---|---|---|---|---|"]
     for mes, r in por_mes.iterrows():
         marca = "el modelo pierde" if r.falso_modelo > r.falso_regla else ""

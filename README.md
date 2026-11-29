@@ -32,6 +32,12 @@ Una hora es **apta** si la estación no reporta lluvia en las 6 h siguientes, el
 - Si la regla se ajusta con otro criterio la ventaja cambia: 6,7 % («menos errores») y 0,5 % (F1, una regla
   que avisa casi todo). Las tres están en `resultados.md`, sección 1 bis.
 - Contra una regla más dura (9 h sin lluvia, viento 4-11): 19,2 % menos verdes falsos.
+- **¿Es suerte?** Remuestreando los días 5.000 veces, la baja de 80 verdes falsos tiene un intervalo del 95 %
+  de 17 a 140: no cruza el cero. Día por día: mejor en 96, igual en 188, peor en 48.
+- **Persistencia** («mañana igual que hoy a esta hora», con la estación): 659 avisos, 476 falsos (72 %),
+  487 perdidos. La regla y el modelo le ganan lejos.
+- En «6 h sin lluvia» la regla fija (68,5 %) queda **por debajo** de decir siempre «no llueve» (82,9 %): compara
+  milímetros de un modelo global con el «llovió sí / no» de la estación.
 - Por condición: "6 h sin lluvia" acierta 86,0 % contra 68,5 % de la regla; viento 82,0 % contra 76,3 %.
 - **Dónde pierde:** en enero, marzo y septiembre de 2026 dio más verdes falsos que la regla. Está en la tabla.
 
