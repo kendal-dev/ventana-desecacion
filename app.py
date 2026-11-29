@@ -77,6 +77,9 @@ T = {
                e_pierde="Dónde pierde: {meses} (más verdes falsos que la regla).",
                e_decimos="Lo que decimos: {a} % menos verdes falsos contra la regla de manual; ~{b} % contra una regla ajustada con la misma cantidad de avisos.",
                e_todo="Ver la medición completa (resultados.md)", e_nota="", sin_eval="Todavía no se corrió `evaluar.py`.",
+               fuentes="Fuentes y uso responsable", f_t="De dónde sale cada dato", f_r="Uso responsable de la IA",
+               c_detalle="Ver clima_nasa.md completo", c_nota="",
+               meses=["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
                riesgo_r="Cada una de esas horas arriesga la pasada entera: Bs {total} ({ha} ha × Bs {costo}, supuesto de ejemplo sin fuente pública)."),
     "en": dict(titulo="Burndown spray window", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
                ha="Hectares to spray", costo="⚠ Cost of one pass per hectare (Bs) · assumption, edit it", lote="Field",
@@ -136,7 +139,66 @@ T = {
                e_pierde="Where it loses: {meses} (more false greens than the rule).",
                e_decimos="What we claim: {a} % fewer false greens than the manual rule; ~{b} % against a tuned rule with the same number of alerts.",
                e_todo="See the full evaluation (resultados.md)", e_nota="Full tables in Spanish.", sin_eval="`evaluar.py` has not been run yet.",
+               fuentes="Sources & responsible use", f_t="Where each piece of data comes from", f_r="Responsible use of AI",
+               c_detalle="See the full clima_nasa.md", c_nota="In Spanish.",
+               meses=["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
                riesgo_r="Each of those hours puts the whole pass at risk: Bs {total} ({ha} ha × Bs {costo}, example assumption with no public source)."),
+}
+
+FUENTES = {
+    "es": """
+| Fuente | Qué sacamos de ahí | Para qué se usa |
+|---|---|---|
+| **Open-Meteo, Previous Runs API** (`previous-runs-api.open-meteo.com`) | El pronóstico emitido la víspera de cada hora (`_previous_day1`), desde el 19/01/2024 | Entrada de la regla y del modelo; con eso se entrena y se mide |
+| **Open-Meteo, Forecast API** (`api.open-meteo.com`) | El pronóstico de mañana y pasado mañana | La pestaña Mañana. Se guarda en `datos/pronostico.json` para andar sin internet |
+| **Iowa Environmental Mesonet, archivo ASOS/METAR** (`mesonet.agron.iastate.edu`) | Lo que midió cada hora la estación del aeropuerto Viru Viru (METAR SLVR, Warnes) | **La verdad**: con qué se entrena el modelo y se cuentan los verdes falsos |
+| **NASA POWER, API Hourly v2.10.5** (`power.larc.nasa.gov`) | 25 años (2001-2025) de reanálisis MERRA-2 en el punto de la estación | Solo contexto (pestaña de 25 años). No decide la hora |
+| **NOAA CPC, índice ONI** (`cpc.ncep.noaa.gov/data/indices/oni.ascii.txt`) | La fase de El Niño / La Niña de cada año | Comparar años El Niño y La Niña |
+| **Etiqueta del glifosato** (UBA; etiqueta SAG Chile, 03/03/2021) | 4 a 6 h sin lluvia después de aplicar | Usamos 6 h |
+| **INTA Pergamino** e **INTA Oliveros** | Viento mínimo 3 km/h (Pergamino); viento máximo 12 km/h y Delta T 2 a 10 (Oliveros) | Los umbrales de «hora apta» |
+| **FAO-56, ecuación 47** | El perfil del viento con la altura | Pasar el viento de 10 m a 2 m (× 0,748), más cerca del botalón |
+| **Stull (2011)** | La fórmula del bulbo húmedo | Calcular el Delta T |
+| **Agrofy News, «Ventana de aplicación»** (consultado el 29/11/2026) | Lo que ya existe: pronóstico + umbrales fijos | Nuestra línea base: la regla fija (sin IA) |
+| **LightGBM**, pandas, numpy, Streamlit, Altair, requests | Librerías de código abierto | El modelo son tres clasificadores LightGBM chicos, uno por condición |
+
+*The data was obtained from NASA Langley Research Center's POWER project funded through the NASA Earth Science Division.*
+""",
+    "en": """
+| Source | What we took from it | What it is used for |
+|---|---|---|
+| **Open-Meteo, Previous Runs API** (`previous-runs-api.open-meteo.com`) | The forecast issued the day before each hour (`_previous_day1`), since 19/01/2024 | Input of the rule and the model; used to train and to evaluate |
+| **Open-Meteo, Forecast API** (`api.open-meteo.com`) | The forecast for tomorrow and the day after | The Tomorrow tab. Saved in `datos/pronostico.json` to work offline |
+| **Iowa Environmental Mesonet, ASOS/METAR archive** (`mesonet.agron.iastate.edu`) | What the Viru Viru airport station measured every hour (METAR SLVR, Warnes) | **The truth**: what the model learns from and what false greens are counted against |
+| **NASA POWER, Hourly API v2.10.5** (`power.larc.nasa.gov`) | 25 years (2001-2025) of MERRA-2 reanalysis at the station point | Context only (25-year tab). It does not pick the hour |
+| **NOAA CPC, ONI index** (`cpc.ncep.noaa.gov/data/indices/oni.ascii.txt`) | The El Niño / La Niña phase of each year | Comparing El Niño and La Niña years |
+| **Glyphosate label** (UBA; SAG Chile label, 03/03/2021) | 4 to 6 h without rain after spraying | We use 6 h |
+| **INTA Pergamino** and **INTA Oliveros** | Minimum wind 3 km/h (Pergamino); maximum wind 12 km/h and Delta T 2 to 10 (Oliveros) | The «suitable hour» thresholds |
+| **FAO-56, equation 47** | The wind profile with height | Converting wind from 10 m to 2 m (× 0.748), closer to the boom |
+| **Stull (2011)** | The wet-bulb formula | Computing Delta T |
+| **Agrofy News, «Ventana de aplicación»** (accessed 29/11/2026) | What already exists: forecast + fixed thresholds | Our baseline: the fixed rule (no AI) |
+| **LightGBM**, pandas, numpy, Streamlit, Altair, requests | Open-source libraries | The model is three small LightGBM classifiers, one per condition |
+
+*The data was obtained from NASA Langley Research Center's POWER project funded through the NASA Earth Science Division.*
+""",
+}
+
+RESPONSABLE = {
+    "es": """
+- **Datos:** todas las fuentes son públicas (tabla de arriba). La verdad es una estación real, no otro modelo.
+- **Privacidad:** corre en la máquina del usuario. El cuaderno de campo (`cuaderno.csv`) queda local. Lo único que sale a internet es el pedido del pronóstico, con las coordenadas de la estación, y solo al tocar «Actualizar pronóstico».
+- **Sesgo y límites:** una sola estación (aeropuerto, a unos 35 km de Montero); menos de tres años de datos; en enero, marzo y septiembre de 2026 el modelo dio más verdes falsos que la regla. Los umbrales son de guías argentinas (INTA) y de la etiqueta: no hallamos una guía boliviana.
+- **Alucinaciones:** no hay modelo de lenguaje en el producto (es LightGBM). El riesgo es un semáforo equivocado; por eso la pantalla muestra la tasa de error medida.
+- **Supervisión humana:** es apoyo a la decisión, no una orden. La etiqueta del producto manda. La persona elige «Aplico» o «Espero» y el cuaderno guarda qué sugirió el modelo, qué decidió y quién.
+- **Código hecho con ayuda de IA:** declarado en `AI_USAGE.md`.
+""",
+    "en": """
+- **Data:** every source is public (table above). The truth is a real station, not another model.
+- **Privacy:** it runs on the user's machine. The field notebook (`cuaderno.csv`) stays local. The only thing sent to the internet is the forecast request, with the station coordinates, and only when «Refresh forecast» is pressed.
+- **Bias and limits:** a single station (airport, about 35 km from Montero); less than three years of data; in January, March and September 2026 the model gave more false greens than the rule. Thresholds come from Argentine guides (INTA) and the label: we found no Bolivian guide.
+- **Hallucinations:** there is no language model in the product (it is LightGBM). The risk is a wrong traffic light; that is why the screen shows the measured error rate.
+- **Human oversight:** decision support, not an order. The product label rules. The person picks «I spray» or «I wait» and the notebook stores what the model suggested, what was decided and by whom.
+- **Code written with AI help:** declared in `AI_USAGE.md`.
+""",
 }
 
 
@@ -325,7 +387,7 @@ idioma = st.sidebar.radio("Idioma / Language", ["es", "en"], horizontal=True,
 t = T[idioma]
 ha = st.sidebar.number_input(t["ha"], 1, 5000, 80)
 costo = st.sidebar.number_input(t["costo"], 0, 5000, 150, help=t["costo_help"])
-lote = st.sidebar.text_input(t["lote"], "Lote 1")
+lote = st.sidebar.text_input(t["lote"], "Lote 1" if idioma == "es" else "Field 1")
 responsable = st.sidebar.text_input(t["responsable"], "")
 if st.sidebar.button(t["actualizar"]):
     try:
@@ -339,7 +401,7 @@ st.markdown(
     f'<div class="chips"><span class="chip">{t["chip_zona"]}</span>'
     f'<span class="chip">{t["bajado"]}: {bajado_cab}</span>'
     f'<span class="chip off">{t["chip_offline"]}</span></div></div>', unsafe_allow_html=True)
-tab_m, tab_r, tab_e, tab_c = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"]])
+tab_m, tab_r, tab_e, tab_c, tab_f = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"], t["fuentes"]])
 
 with tab_m:
     pron, bajado = leer_pronostico()
@@ -418,7 +480,7 @@ with tab_m:
     m_pct = dato(res, r"^\| Modelo, umbral 0\.375[^|]*\| \d+ \| \d+ \| ([\d.]+) %")
     if r_pct and m_pct:
         st.caption(t["confianza"].format(r=round(float(r_pct[0])), m=round(float(m_pct[0]))))
-    st.caption(t["riesgo_txt"].format(total=f"{ha * costo:,.0f}".replace(",", "."), ha=ha, costo=costo))
+    st.caption(t["riesgo_txt"].format(total=f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ","), ha=ha, costo=costo))
     st.warning(t["aviso"], icon="⚠️")
 
     # 6. La persona decide y queda registrado.
@@ -489,7 +551,7 @@ with tab_r:
     leyenda(t, gris=True)
     if sin_dato.any():
         st.caption(t["n_sin_dato"].format(n=int(sin_dato.sum())))
-    st.caption(t["riesgo_r"].format(total=f"{ha * costo:,.0f}".replace(",", "."), ha=ha, costo=costo))
+    st.caption(t["riesgo_r"].format(total=f"{ha * costo:,.0f}".replace(",", "." if idioma == "es" else ","), ha=ha, costo=costo))
 
 with tab_e:
     res = leer_resultados()
@@ -540,20 +602,29 @@ with tab_c:
     else:
         texto = cm.read_text(encoding="utf-8")
         meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-        mes = meses[(manana.month if "manana" in dir() else datetime.now().month) - 1]
+        n_mes = (manana.month if "manana" in dir() else datetime.now().month) - 1
+        mes = meses[n_mes]
         pct = re.search(rf"^\| {mes} \| ([\d,]+) %", texto, re.M)
         fase = {f: re.search(rf"^\| {f} \| [^|]+ \| ([\d,]+) \|", texto, re.M) for f in ("La Niña", re.escape("El Niño + fuerte (ONI ≥ +0,5)"))}
         oni = re.search(r"ASO 2026: ([+\-][\d,]+)", texto)
         a, b, c = st.columns(3)
         if pct:
-            a.metric(t["mes_aptas"].format(mes=mes), f"{pct.group(1)} %", t["mes_txt"], delta_color="off")
+            a.metric(t["mes_aptas"].format(mes=t["meses"][n_mes]), f"{coma(pct.group(1).replace(',', '.'), idioma)} %", t["mes_txt"], delta_color="off")
         vals = list(fase.values())
         if vals[0]:
-            b.metric(t["nina"], vals[0].group(1), t["horas_dia"], delta_color="off")
+            b.metric(t["nina"], coma(vals[0].group(1).replace(",", "."), idioma), t["horas_dia"], delta_color="off")
         if vals[1]:
-            c.metric(t["nino"], vals[1].group(1), t["horas_dia"], delta_color="off")
+            c.metric(t["nino"], coma(vals[1].group(1).replace(",", "."), idioma), t["horas_dia"], delta_color="off")
         if oni:
-            st.warning(f"ONI ASO 2026 = {oni.group(1)} (NOAA CPC) · El Niño Advisory, 12/11/2026")
+            st.warning(f"ONI ASO 2026 = {coma(oni.group(1).replace(',', '.'), idioma)} (NOAA CPC) · El Niño Advisory, 12/11/2026")
         st.caption(t["limite"])
-        with st.expander("clima_nasa.md"):
+        with st.expander(t["c_detalle"]):
+            if t["c_nota"]:
+                st.caption(t["c_nota"])
             st.markdown(texto)
+
+with tab_f:
+    st.subheader(t["f_t"])
+    st.markdown(FUENTES[idioma])
+    st.subheader(t["f_r"])
+    st.markdown(RESPONSABLE[idioma])
