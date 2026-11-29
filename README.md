@@ -95,6 +95,8 @@ flowchart LR
    Escribe `resultados.md`.
 5. `app.py` — la pantalla: la franja de mañana, repetir un día real de 2026, el costo en riesgo
    (lo escribe el usuario) y el cuaderno de campo (`cuaderno.csv`). Español e inglés.
+   Por defecto muestra solo lo que necesita el productor: la respuesta de mañana, la voz y el cuaderno. Cómo lo
+   medimos (repetir un día, medición, contexto de 25 años y fuentes) se abre con el interruptor «Ver cómo lo medimos (jurado)».
 
 ```
 python bajar_datos.py      # datos (ya están en datos/)
