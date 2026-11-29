@@ -13,7 +13,7 @@ Declaración pedida por las reglas del evento.
   «en la vecindad» como criterio prudente), habló con los mentores y preparó la defensa. Las preguntas a mentores, con nombre y hora, se
   agregan acá a medida que pasan.
 - **Sobre los horarios de los commits:** los primeros 17 commits (09:45-09:59 y 10:19-10:25 del 29/11) los
-  hizo Claude Code en tandas: los de 09:45-09:59 mientras Daniel almorzaba, y los de 10:19-10:25 mientras
+  hizo Claude Code en tandas: los de 09:45-09:59 se hicieron en una tanda, y los de 10:19-10:25 mientras
   el equipo revisaba otras partes. Por eso están tan juntos. Desde las
   10:25 se hace un commit por cambio, repartidos en el día.
 - **Antes del evento:** practicamos con otros datos y otra pregunta (lluvia diaria). No se copió código:
