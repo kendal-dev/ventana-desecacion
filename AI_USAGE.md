@@ -20,5 +20,11 @@ Declaración pedida por las reglas del evento.
   todo se escribió hoy, y los commits muestran el avance.
 - **IA dentro del producto:** LightGBM (aprendizaje automático clásico). No hay modelo de lenguaje en el
   producto, así que no hay alucinaciones de texto; el riesgo es un semáforo equivocado, y por eso se
-  muestra la tasa de error medida.
-- **Librerías de código abierto:** pandas, numpy, LightGBM, Streamlit, Altair, requests.
+  muestra la tasa de error medida. Desde el 29/11 también Whisper «small» para la voz: **solo pasa la voz a
+  texto**, puede equivocarse, y por eso ese texto se muestra y se corrige antes de usarlo.
+- **Voz (29/11):** un jurado sugirió a las ~11:40 agregar voz con modelos locales, sin internet. **El equipo
+  decidió:** voz solo para entrar (preguntar o dictar el cuaderno), sin modelo de lenguaje, con el texto
+  corregible y el cuaderno guardado solo al confirmar. **La IA** (Claude Code, Opus 5.5) escribió los 12 casos
+  de `casos_voz.md` antes del código, `voz.py`, `test_voz.py` y la sección de voz de `app.py`.
+- **Librerías de código abierto:** pandas, numpy, LightGBM, Streamlit, Altair, requests, faster-whisper
+  (con el modelo Whisper «small»).
