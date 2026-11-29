@@ -336,15 +336,21 @@ def franja(filas, t):
         d["fila"] = nombre
         partes.append(d)
     d = pd.concat(partes)
-    d["h2"] = d["h"] + 1
+    # Eje por celdas: cada número queda en el CENTRO de su hora (06 a 18), no en el borde.
+    d["hh"] = d["h"].map(lambda h: f"{h:02d}")
+    d["hora_txt"] = d["hh"] + ":00"
+    horas = [f"{h:02d}" for h in range(HORA_DESDE, HORA_HASTA + 1)]
     orden = [f[0] for f in filas]
     base = alt.Chart(d).encode(
-        x=alt.X("h:Q", title=t["hora"], scale=alt.Scale(domain=[HORA_DESDE, HORA_HASTA + 1]),
-                axis=alt.Axis(values=list(range(HORA_DESDE, HORA_HASTA + 2)), format="d")),
-        x2="h2:Q", y=alt.Y("fila:N", title=None, sort=orden, axis=alt.Axis(labelLimit=260, labelFontSize=14)))
+        x=alt.X("hh:O", title=t["hora"], sort=horas, scale=alt.Scale(domain=horas), axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("fila:N", title=None, sort=orden, axis=alt.Axis(labelLimit=260)))
     barras = base.mark_rect(stroke="white", strokeWidth=2).encode(
-        color=alt.Color("color:N", scale=None), tooltip=[alt.Tooltip("h:Q", title=t["hora"]), alt.Tooltip("txt:N", title=t["porque"])])
-    return barras.properties(height=70 * len(filas) + 40)
+        color=alt.Color("color:N", scale=None),
+        tooltip=[alt.Tooltip("hora_txt:N", title=t["hora"]), alt.Tooltip("txt:N", title=t["porque"])])
+    return (barras.properties(height=70 * len(filas) + 40)
+            .configure_axis(labelFontSize=14, labelColor="#1f2a24", titleFontSize=14, titleColor="#1f2a24",
+                            domain=False, ticks=False)
+            .configure_view(stroke=None))
 
 
 def mejor_ventana(apta):
