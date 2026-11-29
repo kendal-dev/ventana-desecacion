@@ -5,6 +5,7 @@ Anda sin internet: lee el último pronóstico guardado en datos/pronostico.json.
 """
 import csv
 import json
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -37,7 +38,33 @@ T = {
                sin_horas="El pronóstico guardado no trae horas de mañana. Tocá «Actualizar pronóstico».",
                sin_dato="sin dato de la estación", n_sin_dato="{n} hora(s) sin dato de la estación (en gris): no cuentan como falsos.",
                costo_help="Supuesto de ejemplo: no hay una cifra pública para Santa Cruz. Escribí tu costo real.",
-               chip_zona="Norte Integrado, Santa Cruz", chip_offline="Funciona sin internet: modelo y datos locales"),
+               chip_zona="Norte Integrado, Santa Cruz", chip_offline="Funciona sin internet: modelo y datos locales",
+               aplica_de="Aplicá de {a} a {b}", espera="Esperá: no hay ninguna hora apta", n_horas="{n} hora(s) seguidas aptas",
+               decide_modelo="Lo decide el modelo local (IA) · la regla fija marca {n} hora(s) apta(s)",
+               decide_regla="Lo decide la regla fija (no hay modelo guardado)",
+               en_pron="En el pronóstico: {lista}", de_h="{k} de {n} h",
+               m_lluvia="lluvia en las 6 h siguientes", m_viento="viento fuera de 3-12 km/h",
+               m_dt="aire muy seco o muy húmedo (Delta T fuera de 2-10)",
+               tm="sin lluvia {a} % · viento en rango {b} % · Delta T en rango {c} % · apta {d} %",
+               choque="La regla fija ve {n} hora(s) apta(s) ({lista}). El modelo las descarta: la probabilidad de que "
+               "la hora sea apta llega como mucho a {pmax} % (hace falta {umbral} %). En 2026, a igual cantidad de avisos, "
+               "el modelo dio {menos} % menos verdes falsos que la regla fija (resultados.md §1).",
+               choque_inv="El modelo ve {n} hora(s) apta(s) ({lista}) que la regla fija descarta.",
+               pasado="Pasado mañana · {dia}", pasado_si="mejor ventana de {a} a {b} ({n} h)",
+               pasado_no="tampoco hay ventana. {lista}",
+               duda_l="Apta justa (el modelo duda)", gris_l="Sin dato de la estación",
+               tooltip="Tocá o pasá el mouse por una hora para ver el porqué.",
+               riesgo_txt="Si aplica en una hora roja arriesga la pasada: Bs {total} ({ha} ha × Bs {costo}). "
+               "Bs {costo}/ha es un supuesto de ejemplo, sin fuente pública: cambialo en la barra lateral.",
+               confianza="¿Cuánto confiar en el verde? En 2026, de cada 100 horas que la regla fija marcó aptas, {r} no lo eran; "
+               "con el modelo, {m} (resultados.md §1).",
+               hxh="Hora por hora: por qué", c_lluvia="Lluvia próximas 6 h (mm)", c_viento="Viento a 2 m (km/h)",
+               c_dt_help="Diferencia entre la temperatura del aire y la del bulbo húmedo. Menos de 2: la gota no se seca y escurre. "
+               "Más de 10: la gota se evapora antes de llegar a la maleza (INTA Oliveros).",
+               c_p="Modelo: probabilidad de apta (%)",
+               tu_decision="Tu decisión (la IA sugiere, vos decidís)", aplico="Aplico", espero="Espero",
+               responsable="Quién decide (responsable)", ultimas="Últimas anotaciones del cuaderno",
+               w_dias=["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]),
     "en": dict(titulo="Burndown spray window", sub="At what time tomorrow should I spray the burndown herbicide, or wait?",
                ha="Hectares to spray", costo="⚠ Cost of one pass per hectare (Bs) · assumption, edit it", lote="Field",
                manana="Tomorrow", repetir="Replay a real day", medicion="Evaluation", contexto="25-year context (NASA POWER)",
@@ -57,7 +84,33 @@ T = {
                sin_horas="The saved forecast has no hours for tomorrow. Press «Refresh forecast».",
                sin_dato="no station data", n_sin_dato="{n} hour(s) without station data (grey): not counted as false.",
                costo_help="Example assumption: there is no public figure for Santa Cruz. Type your real cost.",
-               chip_zona="Norte Integrado, Santa Cruz", chip_offline="Works offline: local model and data"),
+               chip_zona="Norte Integrado, Santa Cruz", chip_offline="Works offline: local model and data",
+               aplica_de="Spray from {a} to {b}", espera="Wait: no suitable hour", n_horas="{n} suitable hour(s) in a row",
+               decide_modelo="Decided by the local model (AI) · the fixed rule marks {n} suitable hour(s)",
+               decide_regla="Decided by the fixed rule (no saved model)",
+               en_pron="In the forecast: {lista}", de_h="{k} of {n} h",
+               m_lluvia="rain within the next 6 h", m_viento="wind outside 3-12 km/h",
+               m_dt="air too dry or too humid (Delta T outside 2-10)",
+               tm="no rain {a} % · wind in range {b} % · Delta T in range {c} % · suitable {d} %",
+               choque="The fixed rule sees {n} suitable hour(s) ({lista}). The model rejects them: the probability that "
+               "the hour is suitable reaches at most {pmax} % (it needs {umbral} %). In 2026, with the same number of alerts, "
+               "the model gave {menos} % fewer false greens than the fixed rule (resultados.md §1).",
+               choque_inv="The model sees {n} suitable hour(s) ({lista}) that the fixed rule rejects.",
+               pasado="Day after tomorrow · {dia}", pasado_si="best window from {a} to {b} ({n} h)",
+               pasado_no="no window either. {lista}",
+               duda_l="Barely suitable (the model hesitates)", gris_l="No station data",
+               tooltip="Tap or hover an hour to see why.",
+               riesgo_txt="Spraying in a red hour puts the pass at risk: Bs {total} ({ha} ha × Bs {costo}). "
+               "Bs {costo}/ha is an example assumption with no public source: set your own cost in the sidebar.",
+               confianza="How much to trust a green? In 2026, out of every 100 hours the fixed rule marked suitable, {r} were not; "
+               "with the model, {m} (resultados.md §1).",
+               hxh="Hour by hour: why", c_lluvia="Rain next 6 h (mm)", c_viento="Wind at 2 m (km/h)",
+               c_dt_help="Difference between air temperature and wet-bulb temperature. Under 2: the droplet does not dry and runs off. "
+               "Over 10: the droplet evaporates before reaching the weed (INTA Oliveros).",
+               c_p="Model: probability of suitable (%)",
+               tu_decision="Your decision (the AI suggests, you decide)", aplico="I spray", espero="I wait",
+               responsable="Who decides (responsible)", ultimas="Latest field notebook entries",
+               w_dias=["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]),
 }
 
 
@@ -105,10 +158,68 @@ def color_modelo(pr, info):
     return col
 
 
-def texto_modelo(pr):
-    return ("sin lluvia " + (100 * pr["ok_lluvia"]).round().astype(int).astype(str) + " % · viento en rango "
-            + (100 * pr["ok_viento"]).round().astype(int).astype(str) + " % · Delta T en rango "
-            + (100 * pr["ok_delta_t"]).round().astype(int).astype(str) + " %")
+def texto_modelo(pr, t):
+    pc = (100 * pr[["ok_lluvia", "ok_viento", "ok_delta_t", "p_apta"]]).round().astype(int)
+    return pc.apply(lambda f: t["tm"].format(a=f["ok_lluvia"], b=f["ok_viento"], c=f["ok_delta_t"], d=f["p_apta"]), axis=1)
+
+
+CONDS = (("m_lluvia", "ok_lluvia"), ("m_viento", "ok_viento"), ("m_dt", "ok_delta_t"))
+
+
+def motivo_txt(fila, t):
+    """Por qué una hora no es apta, en el idioma elegido (el mismo criterio que regla.motivo)."""
+    m = [t[k] for k, ok in CONDS if not fila[ok]]
+    return ", ".join(m) if m else t["apta"].lower()
+
+
+def lo_que_falla(c, t, top=2):
+    """Las condiciones que fallan en el pronóstico, de la más frecuente a la menos: 'viento ... (11 de 13 h)'."""
+    cuenta = sorted(((int((~c[ok]).sum()), t[k]) for k, ok in CONDS), reverse=True)
+    return " · ".join(f"{txt} ({t['de_h'].format(k=k, n=len(c))})" for k, txt in cuenta[:top] if k > 0)
+
+
+def horas_txt(serie):
+    return ", ".join(f"{h.hour:02d}:00" for h in serie[serie].index)
+
+
+def leyenda(t, gris=False):
+    items = [(VERDE, t["apta"]), (AMARILLO, t["duda_l"]), (ROJO, t["noapta"])] + ([(GRIS, t["gris_l"])] if gris else [])
+    pills = "".join(f'<span><i style="background:{c}"></i>{txt}</span>' for c, txt in items)
+    st.markdown(f'<div class="leyenda">{pills}<span style="color:#6b766f">{t["tooltip"]}</span></div>', unsafe_allow_html=True)
+
+
+def leer_resultados():
+    r = AQUI / "resultados.md"
+    return r.read_text(encoding="utf-8") if r.exists() else ""
+
+
+def dato(texto, patron):
+    """Una cifra copiada de resultados.md (o None si no está). Nunca se inventa: si no la encuentra, no se muestra."""
+    m = re.search(patron, texto, re.M)
+    return m.groups() if m else None
+
+
+def coma(x, idioma):
+    return str(x).replace(".", ",") if idioma == "es" else str(x)
+
+
+CAMPOS = ["anotado", "fecha_aplicacion", "lote", "producto", "hectareas", "costo_ha_bs", "ventana", "horas_aptas",
+          "pronostico_de", "decision_humana", "responsable"]
+
+
+def anotar(fila):
+    """Agrega una fila al cuaderno. Si el archivo viene de una versión sin las columnas nuevas, las completa vacías."""
+    f, filas, campos = AQUI / "cuaderno.csv", [], list(CAMPOS)
+    if f.exists():
+        with open(f, newline="", encoding="utf-8") as fh:
+            lector = csv.DictReader(fh)
+            filas = list(lector)
+            campos += [c for c in (lector.fieldnames or []) if c not in campos]
+    filas.append(fila)
+    with open(f, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=campos, restval="")
+        w.writeheader()
+        w.writerows(filas)
 
 
 def franja(filas, t):
@@ -178,7 +289,6 @@ footer {visibility: hidden;}
 .versus .gana {border: 2px solid #2e9e5b; background: #f0f8f2;} .versus .gana .n {color: #2e9e5b;}
 .versus .pierde {border: 2px solid #d1495b; background: #fdf1f2;} .versus .pierde .n {color: #b8394a;}
 .versus .lbl {font-size: 15px; font-weight: 600;} .versus .sub {font-size: 13px; color: #55615a;}
-div[data-testid="stAlert"]:has(.inversion) {border-left: 5px solid #e3b23c;}
 </style>"""
 
 st.set_page_config(page_title="Ventana de desecación", page_icon="🌱", layout="wide")
@@ -189,6 +299,13 @@ t = T[idioma]
 ha = st.sidebar.number_input(t["ha"], 1, 5000, 80)
 costo = st.sidebar.number_input(t["costo"], 0, 5000, 150, help=t["costo_help"])
 lote = st.sidebar.text_input(t["lote"], "Lote 1")
+responsable = st.sidebar.text_input(t["responsable"], "")
+if st.sidebar.button(t["actualizar"]):
+    try:
+        from bajar_datos import bajar_pronostico
+        bajar_pronostico()
+    except Exception:
+        st.sidebar.warning(t["sin_red"])
 _, bajado_cab = leer_pronostico()
 st.markdown(
     f'<div class="cab"><div><h1>{t["titulo"]}</h1><div class="pre">{t["sub"]}</div></div>'
@@ -198,12 +315,6 @@ st.markdown(
 tab_m, tab_r, tab_e, tab_c = st.tabs([t["manana"], t["repetir"], t["medicion"], t["contexto"]])
 
 with tab_m:
-    if st.button(t["actualizar"]):
-        try:
-            from bajar_datos import bajar_pronostico
-            bajar_pronostico()
-        except Exception:
-            st.warning(t["sin_red"])
     pron, bajado = leer_pronostico()
     # "Mañana" es la fecha de HOY + 1, no la del archivo guardado (C3).
     hoy = datetime.now().date()
@@ -211,41 +322,98 @@ with tab_m:
     dia_bajado = datetime.strptime(bajado, "%Y-%m-%d %H:%M").date()
     c_all = condiciones(pron)
     c = del_dia(c_all, manana)
-    st.subheader(f"{t['manana']}: {manana.strftime('%d/%m/%Y')}")
-    st.caption(f"{t['bajado']}: {bajado}")
     if dia_bajado != hoy:
         st.warning(t["viejo"].format(dias=(hoy - dia_bajado).days))
     if c.empty:
         st.error(t["sin_horas"])
         st.stop()
-    textos = c.apply(motivo, axis=1)
-    filas = [(t["regla"], color_regla(c["apta"]), textos)]
     prob, info = prob_modelo(pron)
     decision = c["apta"]
+    filas = [(t["regla"], color_regla(c["apta"]), c.apply(motivo_txt, axis=1, t=t))]
+    p = None
     if prob is not None:
         p = del_dia(prob, manana)
-        col = color_modelo(p, info)
-        filas.append((t["modelo"], col, texto_modelo(p)))
+        filas.append((t["modelo"], color_modelo(p, info), texto_modelo(p, t)))
         decision = p["p_apta"] >= info["umbral"]
-    st.altair_chart(franja(filas, t), width="stretch")
     v = mejor_ventana(decision)
-    a, b = st.columns(2)
+
+    # 1. La respuesta, arriba y grande.
+    dia_txt = f"{t['manana']} · {t['w_dias'][manana.weekday()]} {manana.strftime('%d/%m')}"
+    quien = t["decide_modelo"].format(n=int(c["apta"].sum())) if p is not None else t["decide_regla"]
     if v:
-        a.metric(t["mejor"], f"{v[0].hour:02d}:00 – {v[0].hour + v[1]:02d}:00", f"{v[1]} {t['horas']}")
+        que, clase = t["aplica_de"].format(a=f"{v[0].hour:02d}:00", b=f"{v[0].hour + v[1]:02d}:00"), "t-ok"
+        det = t["n_horas"].format(n=v[1])
     else:
-        a.error(t["sin_ventana"])
-    b.metric(t["riesgo"], f"Bs {ha * costo:,.0f}".replace(",", "."), f"{ha} ha × Bs {costo}", delta_color="off")
-    st.info(t["aviso"])
-    if st.button(t["anotar"]):
-        nuevo = not (AQUI / "cuaderno.csv").exists()
-        with open(AQUI / "cuaderno.csv", "a", newline="", encoding="utf-8") as f:
-            w = csv.writer(f)
-            if nuevo:
-                w.writerow(["anotado", "fecha_aplicacion", "lote", "producto", "hectareas", "costo_ha_bs",
-                            "ventana", "horas_aptas", "pronostico_de"])
-            w.writerow([datetime.now().strftime("%Y-%m-%d %H:%M"), manana, lote, "glifosato (desecante de presiembra)", ha, costo,
-                        f"{v[0].hour:02d}:00-{v[0].hour + v[1]:02d}:00" if v else "esperar", int(decision.sum()), bajado])
+        que, clase, det = t["espera"], "t-no", t["en_pron"].format(lista=lo_que_falla(c, t))
+    st.markdown(f'<div class="tarjeta {clase}"><div class="dia">{dia_txt}</div><div class="que">{que}</div>'
+                f'<div class="det">{det}</div><div class="det" style="opacity:.8;font-size:14px;margin-top:6px">{quien}</div></div>',
+                unsafe_allow_html=True)
+
+    # 2. Cuando la regla y el modelo no coinciden, se explica con el número.
+    res = leer_resultados()
+    menos = dato(res, r"el modelo baja los verdes falsos ([\d.]+) % \(485")
+    if p is not None and decision.sum() == 0 and c["apta"].sum() > 0:
+        st.warning(t["choque"].format(n=int(c["apta"].sum()), lista=horas_txt(c["apta"]),
+                                      pmax=round(100 * p["p_apta"].max()), umbral=coma(round(100 * info["umbral"], 1), idioma),
+                                      menos=coma(menos[0], idioma) if menos else "?"))
+    elif p is not None and c["apta"].sum() == 0 and decision.sum() > 0:
+        st.info(t["choque_inv"].format(n=int(decision.sum()), lista=horas_txt(decision)))
+
+    # 3. Pasado mañana, si el pronóstico guardado lo trae completo (sirve sin internet).
+    pm = manana + timedelta(days=1)
+    c2 = del_dia(c_all, pm)
+    if len(c2) == HORA_HASTA - HORA_DESDE + 1:
+        d2 = c2["apta"]
+        if prob is not None:
+            d2 = del_dia(prob, pm)["p_apta"] >= info["umbral"]
+        v2 = mejor_ventana(d2)
+        txt2 = (t["pasado_si"].format(a=f"{v2[0].hour:02d}:00", b=f"{v2[0].hour + v2[1]:02d}:00", n=v2[1]) if v2
+                else t["pasado_no"].format(lista=t["en_pron"].format(lista=lo_que_falla(c2, t))))
+        st.markdown(f'<div class="chica"><b>{t["pasado"].format(dia=t["w_dias"][pm.weekday()] + " " + pm.strftime("%d/%m"))}</b>'
+                    f' · {txt2}</div>', unsafe_allow_html=True)
+
+    # 4. El porqué: la franja, su leyenda y la tabla hora por hora.
+    st.altair_chart(franja(filas, t), width="stretch")
+    leyenda(t)
+    with st.expander(t["hxh"]):
+        tabla = pd.DataFrame({t["hora"]: [f"{h.hour:02d}:00" for h in c.index],
+                              t["c_lluvia"]: c["lluvia_6h"].round(1).values,
+                              t["c_viento"]: c["viento_2m"].round(1).values,
+                              "Delta T": c["delta_t"].round(1).values})
+        if p is not None:
+            tabla[t["c_p"]] = (100 * p["p_apta"]).round().astype(int).values
+        tabla[t["regla"]] = [("✔ " if a_ else "✖ ") + m for a_, m in zip(c["apta"], c.apply(motivo_txt, axis=1, t=t))]
+        st.dataframe(tabla, hide_index=True, width="stretch", height=36 * (len(tabla) + 1) + 4,
+                     column_config={"Delta T": st.column_config.NumberColumn("Delta T", help=t["c_dt_help"], format="%.1f")})
+
+    # 5. Cuánto confiar y cuánto está en juego (con el supuesto a la vista).
+    r_pct = dato(res, r"^\| Regla fija \(sin IA\) \| \d+ \| \d+ \| ([\d.]+) %")
+    m_pct = dato(res, r"^\| Modelo, umbral 0\.375[^|]*\| \d+ \| \d+ \| ([\d.]+) %")
+    if r_pct and m_pct:
+        st.caption(t["confianza"].format(r=round(float(r_pct[0])), m=round(float(m_pct[0]))))
+    st.caption(t["riesgo_txt"].format(total=f"{ha * costo:,.0f}".replace(",", "."), ha=ha, costo=costo))
+    st.warning(t["aviso"], icon="⚠️")
+
+    # 6. La persona decide y queda registrado.
+    d_hum = st.radio(t["tu_decision"], ["aplico", "espero"], index=0 if v else 1, horizontal=True,
+                     format_func=lambda x: t[x])
+    if st.button(t["anotar"], type="primary"):
+        anotar(dict(anotado=datetime.now().strftime("%Y-%m-%d %H:%M"), fecha_aplicacion=manana, lote=lote,
+                    producto="glifosato (desecante de presiembra)", hectareas=ha, costo_ha_bs=costo,
+                    ventana=f"{v[0].hour:02d}:00-{v[0].hour + v[1]:02d}:00" if v else "esperar",
+                    horas_aptas=int(decision.sum()), pronostico_de=bajado, decision_humana=d_hum, responsable=responsable))
         st.success(t["anotado"])
+    if (AQUI / "cuaderno.csv").exists():
+        with st.expander(t["ultimas"]):
+            cu = pd.read_csv(AQUI / "cuaderno.csv").tail(5)
+            if idioma == "en":
+                cu = cu.rename(columns=dict(anotado="saved", fecha_aplicacion="spray_date", lote="field", producto="product",
+                                            hectareas="hectares", costo_ha_bs="cost_ha_bs", ventana="window",
+                                            horas_aptas="suitable_hours", pronostico_de="forecast_from",
+                                            decision_humana="human_decision", responsable="responsible"))
+                cu = cu.replace({"esperar": "wait", "aplico": "spray", "espero": "wait",
+                                 "glifosato (desecante de presiembra)": "glyphosate (pre-sowing burndown)"})
+            st.dataframe(cu, hide_index=True, width="stretch")
 
 with tab_r:
     verdad, vispera = historia()
@@ -261,7 +429,7 @@ with tab_r:
     if prob is not None:
         p = del_dia(prob, dia)
         col = color_modelo(p, info)
-        filas.append((t["modelo"], col, texto_modelo(p)))
+        filas.append((t["modelo"], col, texto_modelo(p, t)))
         decision = p["p_apta"] >= info["umbral"]
     # I6: una hora sin dato de la estación NO es "lluvia": va en gris y no cuenta como falso.
     cvd = cvd.reindex(cf.index)
