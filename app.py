@@ -383,13 +383,16 @@ footer {visibility: hidden;}
 
 st.set_page_config(page_title="Ventana de desecación", page_icon="🌱", layout="wide")
 st.markdown(CSS, unsafe_allow_html=True)
-idioma = st.sidebar.radio("Idioma / Language", ["es", "en"], horizontal=True,
+idioma = st.sidebar.radio("Idioma / Language", ["es", "en"], horizontal=True, key="idioma",
                           format_func={"es": "Español", "en": "English"}.get)
 t = T[idioma]
-ha = st.sidebar.number_input(t["ha"], 1, 5000, 80)
-costo = st.sidebar.number_input(t["costo"], 0, 5000, 150, help=t["costo_help"])
-lote = st.sidebar.text_input(t["lote"], "Lote 1" if idioma == "es" else "Field 1")
-responsable = st.sidebar.text_input(t["responsable"], "")
+# Claves fijas: la etiqueta cambia con el idioma, y sin clave Streamlit volvía todo a los valores de fábrica.
+ha = st.sidebar.number_input(t["ha"], 1, 5000, 80, key="ha")
+costo = st.sidebar.number_input(t["costo"], 0, 5000, 150, help=t["costo_help"], key="costo")
+if st.session_state.get("lote") in (None, "Lote 1", "Field 1"):
+    st.session_state["lote"] = "Lote 1" if idioma == "es" else "Field 1"
+lote = st.sidebar.text_input(t["lote"], key="lote")
+responsable = st.sidebar.text_input(t["responsable"], key="responsable")
 if st.sidebar.button(t["actualizar"]):
     try:
         from bajar_datos import bajar_pronostico
@@ -486,7 +489,7 @@ with tab_m:
     st.warning(t["aviso"], icon="⚠️")
 
     # 6. La persona decide y queda registrado.
-    d_hum = st.radio(t["tu_decision"], ["aplico", "espero"], index=0 if v else 1, horizontal=True,
+    d_hum = st.radio(t["tu_decision"], ["aplico", "espero"], index=0 if v else 1, horizontal=True, key="d_hum",
                      format_func=lambda x: t[x])
     if st.button(t["anotar"], type="primary"):
         anotar(dict(anotado=datetime.now().strftime("%Y-%m-%d %H:%M"), fecha_aplicacion=manana, lote=lote,
@@ -511,11 +514,12 @@ with tab_r:
     demo = json.loads((DATOS / "demo.json").read_text()) if (DATOS / "demo.json").exists() else {"gana": ["2026-06-01"], "pierde": []}
     # Un toque para el día donde gana y para el día donde pierde: en el escenario no se tipean fechas.
     opciones = [("gana", x) for x in demo["gana"]] + [("pierde", x) for x in demo["pierde"]] + [("otro", None)]
-    elegido = st.radio(t["elegir"], opciones, horizontal=True,
+    elegido = st.radio(t["elegir"], opciones, horizontal=True, key="dia_demo",
                        format_func=lambda o: t["otro"] if o[0] == "otro" else f"{pd.Timestamp(o[1]).strftime('%d/%m')} · {t[o[0]]}")
     if elegido[0] == "otro":
         dia = st.date_input(t["fecha"], value=pd.Timestamp(demo["gana"][0]), min_value=pd.Timestamp("2026-01-01"),
-                            max_value=verdad.index.max().normalize() - pd.Timedelta(days=1), format="DD/MM/YYYY")
+                            max_value=verdad.index.max().normalize() - pd.Timedelta(days=1), format="DD/MM/YYYY",
+                            key="dia_otro")
     else:
         dia = pd.Timestamp(elegido[1]).date()
     cf, cvd = del_dia(condiciones(vispera), dia), del_dia(condiciones(verdad), dia)
