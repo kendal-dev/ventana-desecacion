@@ -66,7 +66,9 @@ T = {
                "Por qué importa: con muy poco, la gota tarda en secarse; con mucho, se evapora antes de llegar a la maleza.",
                c_p="Modelo: probabilidad de apta (%)",
                tu_decision="Tu decisión (la IA sugiere, vos decidís)", aplico="Aplico", espero="Espero",
-               responsable="Quién decide (responsable)", ultimas="Últimas anotaciones del cuaderno",
+               responsable="Quién decide (responsable)", sin_nombre="sin nombre", s_aplico="aplicar", s_espero="esperar",
+               contra="Decidiste distinto de lo que sugiere el modelo ({sug}). Queda registrado: la decisión es tuya.",
+               ya_anotado="Esa misma decisión ya estaba anotada: no la dupliqué.", ultimas="Últimas anotaciones del cuaderno",
                pl=dict(d=("día", "días"), h=("hora", "horas"), ha=("hora apta", "horas aptas"), las=("la", "las"),
                        has=("hora apta seguida", "horas aptas seguidas"), hm=("hora que no servía", "horas que no servían")),
                w_dias=["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
@@ -134,7 +136,9 @@ T = {
                "Why it matters: too low, the droplet is slow to dry; too high, it evaporates before reaching the weed.",
                c_p="Model: probability of suitable (%)",
                tu_decision="Your decision (the AI suggests, you decide)", aplico="I spray", espero="I wait",
-               responsable="Who decides (responsible)", ultimas="Latest field notebook entries",
+               responsable="Who decides (responsible)", sin_nombre="no name", s_aplico="spray", s_espero="wait",
+               contra="You decided differently from what the model suggests ({sug}). It is recorded: the decision is yours.",
+               ya_anotado="That same decision was already saved: not duplicated.", ultimas="Latest field notebook entries",
                pl=dict(d=("day", "days"), h=("hour", "hours"), ha=("suitable hour", "suitable hours"), las=("it", "them"),
                        has=("suitable hour in a row", "suitable hours in a row"), hm=("hour that was no good", "hours that were no good")),
                w_dias=["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
@@ -524,15 +528,30 @@ def pestana_manana():
     # 6. La persona decide y queda registrado.
     d_hum = st.radio(t["tu_decision"], ["aplico", "espero"], index=0 if v else 1, horizontal=True, key="d_hum",
                      format_func=lambda x: t[x])
+    sugerencia = "aplico" if v else "espero"
+    if d_hum != sugerencia:
+        st.info(t["contra"].format(sug=t["s_" + sugerencia]))
     if st.button(t["anotar"], type="primary"):
-        anotar(dict(anotado=datetime.now().strftime("%Y-%m-%d %H:%M"), fecha_aplicacion=manana, lote=lote,
+        fila = dict(anotado=datetime.now().strftime("%Y-%m-%d %H:%M"), fecha_aplicacion=str(manana), lote=lote,
                     producto="glifosato (desecante de presiembra)", hectareas=ha, costo_ha_bs=costo,
                     ventana=f"{v[0].hour:02d}:00-{v[0].hour + v[1]:02d}:00" if v else "esperar",
-                    horas_aptas=int(decision.sum()), pronostico_de=bajado, decision_humana=d_hum, responsable=responsable))
-        st.success(t["anotado"])
+                    horas_aptas=int(decision.sum()), pronostico_de=bajado, decision_humana=d_hum,
+                    responsable=responsable.strip() or t["sin_nombre"])
+        # Un segundo toque con la misma decisión no duplica la fila.
+        ultima = {}
+        if (AQUI / "cuaderno.csv").exists():
+            with open(AQUI / "cuaderno.csv", newline="", encoding="utf-8") as fh:
+                for ultima in csv.DictReader(fh):
+                    pass
+        claves = ("fecha_aplicacion", "lote", "ventana", "decision_humana", "responsable", "pronostico_de")
+        if ultima and all(str(ultima.get(k, "")) == str(fila[k]) for k in claves):
+            st.info(t["ya_anotado"])
+        else:
+            anotar(fila)
+            st.success(t["anotado"])
     if (AQUI / "cuaderno.csv").exists():
         with st.expander(t["ultimas"]):
-            cu = pd.read_csv(AQUI / "cuaderno.csv").tail(5)
+            cu = pd.read_csv(AQUI / "cuaderno.csv", dtype=str).fillna("").tail(5)
             if idioma == "en":
                 cu = cu.rename(columns=dict(anotado="saved", fecha_aplicacion="spray_date", lote="field", producto="product",
                                             hectareas="hectares", costo_ha_bs="cost_ha_bs", ventana="window",
