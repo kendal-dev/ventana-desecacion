@@ -6,6 +6,8 @@ pronóstico crudo + umbrales fijos. Es nuestra línea base.
 Umbrales (editables; la etiqueta del producto manda):
 - 6 h sin lluvia después de aplicar: etiqueta de glifosato (4 a 6 h; UBA, etiqueta SAG Chile 03/03/2021).
 - viento 3 a 12 km/h: INTA Pergamino (mínimo) e INTA Oliveros (máximo).
+  Open-Meteo da el viento a 10 m de altura. Se pasa a 2 m (más cerca del botalón) con el perfil
+  logarítmico de FAO-56 (ec. 47): u2 = u10 x 0,748. En Montero la mediana a 10 m es 15 km/h.
 - Delta T 2 a 10: INTA Oliveros.
 """
 from pathlib import Path
@@ -21,6 +23,11 @@ LLUVIA_MM = 0.2
 VIENTO_MIN, VIENTO_MAX = 3.0, 12.0
 DELTA_T_MIN, DELTA_T_MAX = 2.0, 10.0
 HORA_DESDE, HORA_HASTA = 6, 18  # horas de trabajo que se evalúan
+A_2M = 4.87 / np.log(67.8 * 10 - 5.42)  # 0,748: viento de 10 m a 2 m (FAO-56, ec. 47)
+
+
+def viento_2m(viento_10m):
+    return viento_10m * A_2M
 
 
 def delta_t(temp, hr):
@@ -43,7 +50,8 @@ def condiciones(df, horas_lluvia=HORAS_SIN_LLUVIA, v_min=VIENTO_MIN, v_max=VIENT
     out["lluvia_6h"] = lluvia_siguiente(df["precipitation"], horas_lluvia)
     out["delta_t"] = delta_t(df["temperature_2m"], df["relative_humidity_2m"])
     out["ok_lluvia"] = out["lluvia_6h"] < LLUVIA_MM
-    out["ok_viento"] = df["wind_speed_10m"].between(v_min, v_max)
+    out["viento_2m"] = viento_2m(df["wind_speed_10m"])
+    out["ok_viento"] = out["viento_2m"].between(v_min, v_max)
     out["ok_delta_t"] = out["delta_t"].between(dt_min, dt_max)
     out["apta"] = out["ok_lluvia"] & out["ok_viento"] & out["ok_delta_t"]
     return out

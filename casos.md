@@ -1,12 +1,16 @@
 # Los 10 casos de prueba
 
-Escritos **antes** de entrenar el modelo (ver la hora del commit). Cada caso es un día real en Montero.
+Escritos **antes** de entrenar el modelo (ver la hora del commit). Cada caso es un día real en el Norte Integrado.
 Para cada uno se anota qué esperamos, y después qué dijo la regla sin IA y qué dijo el modelo
 (`evaluar.py` llena `resultados.md`).
 
-Qué es una **hora apta de verdad** (se mide con lo que pasó, archivo de Open-Meteo):
+> **Cambio de las ~10:00, antes de medir el modelo final:** la verdad pasó del archivo de Open-Meteo
+> (un reanálisis, o sea otro modelo) a la **estación real del aeropuerto Viru Viru** (METAR SLVR, Warnes).
+> Los casos y los criterios no cambiaron. El viento se pasa de 10 m a 2 m (FAO-56) antes de comparar.
 
-- menos de 0,2 mm de lluvia en esa hora y las 5 siguientes (6 h sin lluvia: etiqueta del glifosato, 4 a 6 h),
+Qué es una **hora apta de verdad** (se mide con lo que registró la estación):
+
+- la estación no reporta lluvia en esa hora ni en las 5 siguientes (6 h sin lluvia: etiqueta del glifosato, 4 a 6 h),
 - viento entre 3 y 12 km/h (INTA Pergamino, INTA Oliveros),
 - Delta T entre 2 y 10 (INTA Oliveros).
 
