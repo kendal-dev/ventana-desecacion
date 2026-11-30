@@ -141,7 +141,8 @@ la propia laptop) y muestra un código de 4 cifras.
   (`entrada` = «voz (celular)»). Escribe en un archivo temporal y reemplaza al final.
 - **Sin internet y sin guardar audio:** el audio se procesa en memoria. Sin el código no responde. El
   certificado y su llave se crean en `.celular/`, fuera de Git.
-- 8 pruebas en `pruebas/test_celular.py` (la respuesta igual a la pantalla, audio m4a y webm, el cuaderno).
+- 10 pruebas en `pruebas/test_celular.py` (la respuesta igual a la pantalla, audio m4a y webm, el cuaderno) y 5
+  de punta a punta en `pruebas/test_celular_servidor.py`, que levantan `celular.py` de verdad en una copia del repo.
   No probamos todavía un wifi de evento con aislamiento entre equipos: por eso el punto de acceso de la laptop.
 
 ## Pruebas
@@ -150,8 +151,11 @@ la propia laptop) y muestra un código de 4 cifras.
 python -m unittest discover -s pruebas -v
 ```
 
-- 34 pruebas con `unittest` (de la librería estándar), unos 10 segundos en la laptop y sin internet.
-  GitHub Actions las corre en cada push y pull request (`.github/workflows/pruebas.yml`, Ubuntu, Python 3.14).
+- 51 pruebas con `unittest` (de la librería estándar), unos 10 segundos en la laptop y sin internet, más las
+  12 frases de `test_voz.py`. GitHub Actions corre las dos cosas en cada push y pull request
+  (`.github/workflows/pruebas.yml`, Ubuntu, Python 3.14).
+  *Actualizado el 30/11, después del evento: decía «34 pruebas». El código no cambió desde el commit presentado
+  (`fefd6c0`, 29/11 14:54).*
 - `pruebas/test_regla.py`: los umbrales de la regla con casos hechos a mano (viento de 3 a 12 km/h a 2 m,
   Delta T de 2 a 10, 6 h sin lluvia).
 - `pruebas/test_sin_fuga.py`: al modelo solo le entra el pronóstico de la víspera (`_previous_day1`) y la hora;
